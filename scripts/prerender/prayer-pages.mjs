@@ -119,7 +119,8 @@ export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBo
         const rows = rdays
             .map(({ ymd, hijriDay }) => {
                 const f = P.fastTimes(c, settings, ymd);
-                const odd = hijriDay >= 21 && hijriDay % 2 === 1 ? " (odd night)" : "";
+                // An Islamic night begins at Maghrib, so night 21 starts at day 20's Iftar.
+                const odd = hijriDay >= 20 && hijriDay % 2 === 0 && hijriDay < 30 ? ` (night ${hijriDay + 1} at Iftar)` : "";
                 return `<tr><td>${hijriDay}${odd}</td><td>${fmtDay(ymd, { weekday: "short", month: "short", day: "numeric" })}</td><td>${t(f.sunni.suhoorEnds)}</td><td>${t(f.sunni.iftar)}</td><td>${t(f.shia.suhoorEnds)}</td><td>${t(f.shia.iftar)}</td></tr>`;
             })
             .join("");

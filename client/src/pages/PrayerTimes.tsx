@@ -99,6 +99,22 @@ export default function PrayerTimes() {
         saveSettings(next);
     };
 
+    // Same BreadcrumbList as the prerendered page, so it follows client-side navigation.
+    const breadcrumbLd = useMemo(
+        () =>
+            city && place
+                ? {
+                      "@context": "https://schema.org",
+                      "@type": "BreadcrumbList",
+                      itemListElement: [
+                          { "@type": "ListItem", position: 1, name: "Prayer times", item: "https://masteringquran.com/prayer-times" },
+                          { "@type": "ListItem", position: 2, name: place.name, item: `https://masteringquran.com/prayer-times/${city}` },
+                      ],
+                  }
+                : undefined,
+        [city, place],
+    );
+
     const choose = (p: Place) => {
         savePlace(p);
         setEditing(false);
@@ -165,6 +181,7 @@ export default function PrayerTimes() {
                     title={city && place ? cityTitle(place) : HUB_TITLE}
                     description={city && place ? cityDescription(place) : HUB_DESCRIPTION}
                     canonicalPath={city ? `/prayer-times/${city}` : "/prayer-times"}
+                    jsonLd={breadcrumbLd}
                 />
             )}
             <section className="px-4 py-10 md:py-14">

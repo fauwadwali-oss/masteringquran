@@ -328,7 +328,7 @@ export const suhoorWord = (p?: Pick<Place, "countryCode"> | null) => (p && SOUTH
 // Titles stay near 60 characters so search results don't cut them.
 export const ramadanCityTitle = (p: Place, year: number) =>
     SOUTH_ASIA.has(p.countryCode ?? "")
-        ? `Ramadan ${year} ${placeLabel(p)}: Sehri & Iftar Timings`
+        ? `Ramzan ${year} ${placeLabel(p)}: Sehri & Iftar Timings`
         : `Ramadan ${year} ${placeLabel(p)}: Suhoor & Iftar Times`;
 export const ramadanCityDescription = (p: Place, year: number) =>
     SOUTH_ASIA.has(p.countryCode ?? "")

@@ -95,6 +95,21 @@ export default function Ramadan() {
         [city, place, days, settings.method, settings.madhab],
     );
     const suhoor = suhoorWord(place);
+    // Same BreadcrumbList as the prerendered page, so it follows client-side navigation.
+    const breadcrumbLd = useMemo(
+        () =>
+            city && place
+                ? {
+                      "@context": "https://schema.org",
+                      "@type": "BreadcrumbList",
+                      itemListElement: [
+                          { "@type": "ListItem", position: 1, name: `Ramadan ${year}`, item: "https://masteringquran.com/ramadan" },
+                          { "@type": "ListItem", position: 2, name: place.name, item: `https://masteringquran.com/ramadan/${city}` },
+                      ],
+                  }
+                : undefined,
+        [city, place, year],
+    );
     // Before a Sunni / Shia choice, show both sets rather than guessing one from the country.
     const both = !fasting;
 
@@ -106,6 +121,7 @@ export default function Ramadan() {
                     title={city && place ? ramadanCityTitle(place, year) : ramadanHubTitle(year)}
                     description={city && place ? ramadanCityDescription(place, year) : ramadanHubDescription(year)}
                     canonicalPath={city ? `/ramadan/${city}` : "/ramadan"}
+                    jsonLd={breadcrumbLd}
                 />
             )}
             <section className="py-12 px-4 md:px-6">
@@ -217,12 +233,13 @@ export default function Ramadan() {
                                         {rows.map((d) => (
                                             <tr
                                                 key={d.hijriDay}
-                                                className={`border-t border-slate-100 dark:border-slate-800 ${isToday(d.ymd) ? "bg-amber-50 font-semibold dark:bg-amber-950/30" : d.hijriDay >= 21 && d.hijriDay % 2 === 1 ? "bg-amber-50/40 dark:bg-amber-950/10" : ""}`}
+                                                className={`border-t border-slate-100 dark:border-slate-800 ${isToday(d.ymd) ? "bg-amber-50 font-semibold dark:bg-amber-950/30" : d.hijriDay >= 20 && d.hijriDay % 2 === 0 ? "bg-amber-50/40 dark:bg-amber-950/10" : ""}`}
                                             >
                                                 <td className="px-2 py-3 sm:px-3 font-medium text-slate-900 dark:text-white">
                                                     {d.hijriDay}
-                                                    {d.hijriDay >= 21 && d.hijriDay % 2 === 1 && (
-                                                        <span className="ml-2 text-[11px] font-normal text-amber-700 dark:text-amber-400">odd night</span>
+                                                    {d.hijriDay >= 20 && d.hijriDay % 2 === 0 && d.hijriDay < 30 && (
+                                                        // An Islamic night begins at Maghrib, so night 21 starts at day 20's Iftar.
+                                                        <span className="ml-2 block text-[11px] font-normal text-amber-700 dark:text-amber-400 sm:inline">night {d.hijriDay + 1} at Iftar</span>
                                                     )}
                                                 </td>
                                                 <td className="px-2 py-3 sm:px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
