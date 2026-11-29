@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SEO from "@/components/SEO";
 import LocationPicker from "@/components/LocationPicker";
 import FastingChoice from "@/components/FastingChoice";
+import { Breadcrumbs, CityDirectory, NearbyCities } from "@/components/CityDirectory";
 import {
     HUB_DESCRIPTION,
     HUB_TITLE,
@@ -98,6 +99,22 @@ export default function PrayerTimes() {
         saveSettings(next);
     };
 
+    // Same BreadcrumbList as the prerendered page, so it follows client-side navigation.
+    const breadcrumbLd = useMemo(
+        () =>
+            city && place
+                ? {
+                      "@context": "https://schema.org",
+                      "@type": "BreadcrumbList",
+                      itemListElement: [
+                          { "@type": "ListItem", position: 1, name: "Prayer times", item: "https://masteringquran.com/prayer-times" },
+                          { "@type": "ListItem", position: 2, name: place.name, item: `https://masteringquran.com/prayer-times/${city}` },
+                      ],
+                  }
+                : undefined,
+        [city, place],
+    );
+
     const choose = (p: Place) => {
         savePlace(p);
         setEditing(false);
@@ -164,10 +181,18 @@ export default function PrayerTimes() {
                     title={city && place ? cityTitle(place) : HUB_TITLE}
                     description={city && place ? cityDescription(place) : HUB_DESCRIPTION}
                     canonicalPath={city ? `/prayer-times/${city}` : "/prayer-times"}
+                    jsonLd={breadcrumbLd}
                 />
             )}
             <section className="px-4 py-10 md:py-14">
                 <div className="mx-auto max-w-3xl space-y-6">
+                    <Breadcrumbs
+                        items={
+                            city && place
+                                ? [{ label: "Mastering Quran", to: "/" }, { label: "Prayer times", to: "/prayer-times" }, { label: place.name }]
+                                : [{ label: "Mastering Quran", to: "/" }, { label: "Prayer times" }]
+                        }
+                    />
                     <header className="space-y-2 text-center">
                         <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
                             {hijri}
@@ -330,6 +355,16 @@ export default function PrayerTimes() {
                                         </>
                                     ) : (
                                         <div className="mt-3 space-y-3">
+                                            {/* Before a choice, show both sets rather than guessing one from the country. */}
+                                            <dl className="grid grid-cols-2 gap-3">
+                                                {(["sunni", "shia"] as const).map((f) => (
+                                                    <div key={f} className="rounded-2xl bg-white p-4 dark:bg-slate-900">
+                                                        <dt className="text-xs font-semibold text-slate-700 dark:text-slate-300">{f === "sunni" ? "Sunni" : "Shia"}</dt>
+                                                        <dd className="mt-1 text-sm tabular-nums text-slate-900 dark:text-white">Suhoor ends {fmt(todayFast[f].suhoorEnds)}</dd>
+                                                        <dd className="text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-400">Iftar {fmt(todayFast[f].iftar)}</dd>
+                                                    </div>
+                                                ))}
+                                            </dl>
                                             <p className="text-sm text-slate-600 dark:text-slate-300">Which Suhoor and Iftar times do you follow?</p>
                                             <FastingChoice onChange={(fasting) => updateSettings({ fasting })} />
                                         </div>
@@ -379,10 +414,9 @@ export default function PrayerTimes() {
                                         <h2 className="font-semibold text-slate-900 dark:text-white">Suhoor and Iftar this month</h2>
                                         <FastingChoice value={settings.fasting} onChange={(fasting) => updateSettings({ fasting })} />
                                     </div>
-                                    {settings.fasting ? (
-                                        <div className="mt-3 overflow-x-auto">
+                                    <div className="mt-3 overflow-x-auto">
                                             <table className="w-full text-sm">
-                                                <caption className="sr-only">{settings.fasting === "sunni" ? "Sunni" : "Shia"} Suhoor and Iftar times in {place.name} this month</caption>
+                                                <caption className="sr-only">{settings.fasting ? (settings.fasting === "sunni" ? "Sunni" : "Shia") : "Sunni and Shia"} Suhoor and Iftar times in {place.name} this month</caption>
                                                 <thead className="bg-amber-50 text-slate-600 dark:bg-amber-950/30 dark:text-slate-300">
                                                     <tr>
                                                         <th className="px-3 py-3 text-left font-semibold">Date</th>
@@ -394,23 +428,28 @@ export default function PrayerTimes() {
                                                     {monthRows.map(({ ymd, fast }) => {
                                                         const isToday = today && ymd[2] === today[2];
                                                         const d = new Date(Date.UTC(ymd[0], ymd[1] - 1, ymd[2], 12));
-                                                        const t = fast[settings.fasting!];
+                                                        const cell = (k: "suhoorEnds" | "iftar") =>
+                                                            settings.fasting ? (
+                                                                fmt(fast[settings.fasting][k])
+                                                            ) : (
+                                                                <>
+                                                                    <span className="block">{fmt(fast.sunni[k])} <span className="text-[11px] font-normal text-slate-500">Sunni</span></span>
+                                                                    <span className="block">{fmt(fast.shia[k])} <span className="text-[11px] font-normal text-slate-500">Shia</span></span>
+                                                                </>
+                                                            );
                                                         return (
                                                             <tr key={ymd[2]} className={`border-t border-slate-100 dark:border-slate-800 ${isToday ? "bg-amber-50 font-semibold dark:bg-amber-950/30" : ""}`}>
                                                                 <td className="px-3 py-2 whitespace-nowrap text-slate-900 dark:text-white">
                                                                     {d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", day: "numeric" })}
                                                                 </td>
-                                                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">{fmt(t.suhoorEnds)}</td>
-                                                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-amber-700 dark:text-amber-400">{fmt(t.iftar)}</td>
+                                                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">{cell("suhoorEnds")}</td>
+                                                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-amber-700 dark:text-amber-400">{cell("iftar")}</td>
                                                             </tr>
                                                         );
                                                     })}
                                                 </tbody>
                                             </table>
-                                        </div>
-                                    ) : (
-                                        <p className="px-4 py-4 text-sm text-slate-600 dark:text-slate-300">Choose Sunni or Shia to see this month's Suhoor and Iftar times.</p>
-                                    )}
+                                    </div>
                                 </div>
                             )}
 
@@ -472,8 +511,20 @@ export default function PrayerTimes() {
                                     <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{qibla.toFixed(1)}° {compassPoint(qibla)}</span>
                                 </Link>
                             )}
+
+                            {city && place.slug && (
+                                <Link to={`/ramadan/${place.slug}`} className="flex items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-white px-5 py-4 transition hover:border-amber-400 dark:border-amber-900/40 dark:bg-slate-900">
+                                    <span className="flex items-center gap-3 text-slate-700 dark:text-slate-200">
+                                        <Moon className="h-5 w-5 text-amber-600 dark:text-amber-400" aria-hidden />
+                                        Ramadan Suhoor and Iftar timetable for {place.name}
+                                    </span>
+                                </Link>
+                            )}
+                            {city && <NearbyCities base="/prayer-times" place={place} heading={`Prayer times in more cities in ${countryName(place.countryCode)}`} />}
                         </>
                     )}
+
+                    {!city && <CityDirectory base="/prayer-times" heading="Prayer times by city" />}
 
                     <p className="pt-4 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                         Calculated on your device with the open-source{" "}

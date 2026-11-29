@@ -8,9 +8,12 @@ import SEO from "@/components/SEO";
 import PageHero from "@/components/PageHero";
 import LocationPicker from "@/components/LocationPicker";
 import FastingChoice from "@/components/FastingChoice";
+import { Breadcrumbs, CityDirectory, NearbyCities } from "@/components/CityDirectory";
 import {
+    countryName,
     defaultSettings,
     fastTimes,
+    formatFastLength,
     formatTime,
     loadCities,
     loadPlace,
@@ -19,10 +22,12 @@ import {
     ramadanCityDescription,
     ramadanCityTitle,
     ramadanDates,
+    ramadanFacts,
     ramadanHubDescription,
     ramadanHubTitle,
     savePlace,
     saveSettings,
+    suhoorWord,
     upcomingRamadanYear,
     ymdInZone,
     type FastingId,
@@ -84,6 +89,29 @@ export default function Ramadan() {
 
     const first = days[0];
     const last = days[days.length - 1];
+    const facts = useMemo(
+        () => (city && place ? ramadanFacts(place, settings, days) : null),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [city, place, days, settings.method, settings.madhab],
+    );
+    const suhoor = suhoorWord(place);
+    // Same BreadcrumbList as the prerendered page, so it follows client-side navigation.
+    const breadcrumbLd = useMemo(
+        () =>
+            city && place
+                ? {
+                      "@context": "https://schema.org",
+                      "@type": "BreadcrumbList",
+                      itemListElement: [
+                          { "@type": "ListItem", position: 1, name: `Ramadan ${year}`, item: "https://masteringquran.com/ramadan" },
+                          { "@type": "ListItem", position: 2, name: place.name, item: `https://masteringquran.com/ramadan/${city}` },
+                      ],
+                  }
+                : undefined,
+        [city, place, year],
+    );
+    // Before a Sunni / Shia choice, show both sets rather than guessing one from the country.
+    const both = !fasting;
 
     return (
         <div className="min-h-screen bg-gradient-to-b from-amber-50/30 via-white to-white dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 font-sans">
@@ -93,10 +121,18 @@ export default function Ramadan() {
                     title={city && place ? ramadanCityTitle(place, year) : ramadanHubTitle(year)}
                     description={city && place ? ramadanCityDescription(place, year) : ramadanHubDescription(year)}
                     canonicalPath={city ? `/ramadan/${city}` : "/ramadan"}
+                    jsonLd={breadcrumbLd}
                 />
             )}
             <section className="py-12 px-4 md:px-6">
                 <div className="max-w-5xl mx-auto space-y-6">
+                    <Breadcrumbs
+                        items={
+                            city && place
+                                ? [{ label: "Mastering Quran", to: "/" }, { label: `Ramadan ${year}`, to: "/ramadan" }, { label: place.name }]
+                                : [{ label: "Mastering Quran", to: "/" }, { label: `Ramadan ${year}` }]
+                        }
+                    />
                     <PageHero
                         eyebrow="Blessed month"
                         title={city && place ? `Ramadan ${year} in ${place.name}` : `Ramadan ${year}`}
@@ -174,49 +210,94 @@ export default function Ramadan() {
                     {place && rows.length > 0 && (
                         <Card className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
                             <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
-                                <p className="font-semibold text-slate-900 dark:text-white">{fasting ? "Suhoor and Iftar" : "Which Suhoor and Iftar times do you follow?"}</p>
+                                <h2 className="font-semibold text-slate-900 dark:text-white">{suhoor} and Iftar times in {place.name}</h2>
                                 <FastingChoice value={fasting} onChange={chooseFasting} />
                             </div>
-                            {fasting ? (
-                                <div className="mt-3 overflow-x-auto">
-                                    <table className="w-full text-sm">
-                                        <caption className="sr-only">Ramadan {year} {fasting === "sunni" ? "Sunni" : "Shia"} Suhoor and Iftar times in {place.name}</caption>
-                                        <thead className="bg-slate-50 dark:bg-slate-800/60">
-                                            <tr>
-                                                <th className="text-left px-3 py-3 font-semibold text-slate-700 dark:text-slate-300">Ramadan</th>
-                                                <th className="text-left px-3 py-3 font-semibold text-slate-700 dark:text-slate-300">Date</th>
-                                                <th className="text-right px-3 py-3 font-semibold text-slate-700 dark:text-slate-300">Suhoor ends</th>
-                                                <th className="text-right px-3 py-3 font-semibold text-amber-700 dark:text-amber-400">Iftar</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {rows.map((d) => (
-                                                <tr
-                                                    key={d.hijriDay}
-                                                    className={`border-t border-slate-100 dark:border-slate-800 ${isToday(d.ymd) ? "bg-amber-50 font-semibold dark:bg-amber-950/30" : d.hijriDay >= 21 && d.hijriDay % 2 === 1 ? "bg-amber-50/40 dark:bg-amber-950/10" : ""}`}
-                                                >
-                                                    <td className="px-3 py-3 font-medium text-slate-900 dark:text-white">
-                                                        {d.hijriDay}
-                                                        {d.hijriDay >= 21 && d.hijriDay % 2 === 1 && (
-                                                            <span className="ml-2 text-[11px] font-normal text-amber-700 dark:text-amber-400">odd night</span>
+                            {both && (
+                                <p className="px-4 pt-2 text-sm text-slate-600 dark:text-slate-300">Showing Sunni and Shia times. Choose the ones you follow to see only those.</p>
+                            )}
+                            <div className="mt-3 overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <caption className="sr-only">
+                                        Ramadan {year} {both ? "Sunni and Shia" : fasting === "sunni" ? "Sunni" : "Shia"} {suhoor} and Iftar times in {place.name}
+                                    </caption>
+                                    <thead className="bg-slate-50 dark:bg-slate-800/60">
+                                        <tr>
+                                            <th className="text-left px-2 py-3 sm:px-3 font-semibold text-slate-700 dark:text-slate-300">Ramadan</th>
+                                            <th className="text-left px-2 py-3 sm:px-3 font-semibold text-slate-700 dark:text-slate-300">Date</th>
+                                            <th className="text-right px-2 py-3 sm:px-3 font-semibold text-slate-700 dark:text-slate-300">{suhoor} ends</th>
+                                            <th className="text-right px-2 py-3 sm:px-3 font-semibold text-amber-700 dark:text-amber-400">Iftar</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {rows.map((d) => (
+                                            <tr
+                                                key={d.hijriDay}
+                                                className={`border-t border-slate-100 dark:border-slate-800 ${isToday(d.ymd) ? "bg-amber-50 font-semibold dark:bg-amber-950/30" : d.hijriDay >= 20 && d.hijriDay % 2 === 0 ? "bg-amber-50/40 dark:bg-amber-950/10" : ""}`}
+                                            >
+                                                <td className="px-2 py-3 sm:px-3 font-medium text-slate-900 dark:text-white">
+                                                    {d.hijriDay}
+                                                    {d.hijriDay >= 20 && d.hijriDay % 2 === 0 && d.hijriDay < 30 && (
+                                                        // An Islamic night begins at Maghrib, so night 21 starts at day 20's Iftar.
+                                                        <span className="ml-2 block text-[11px] font-normal text-amber-700 dark:text-amber-400 sm:inline">night {d.hijriDay + 1} at Iftar</span>
+                                                    )}
+                                                </td>
+                                                <td className="px-2 py-3 sm:px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                                                    <span className="hidden sm:inline">{fmtDate(d.ymd, { weekday: "short" })}, </span>
+                                                    {fmtDate(d.ymd, { month: "short", day: "numeric" })}
+                                                </td>
+                                                {(["suhoorEnds", "iftar"] as const).map((k) => (
+                                                    <td
+                                                        key={k}
+                                                        className={`whitespace-nowrap px-2 py-3 sm:px-3 text-right tabular-nums ${k === "iftar" ? "font-semibold text-amber-700 dark:text-amber-400" : "text-slate-700 dark:text-slate-300"}`}
+                                                    >
+                                                        {both ? (
+                                                            <>
+                                                                <span className="block">{fmt(d.fast.sunni[k])} <span className="text-[11px] font-normal text-slate-500">Sunni</span></span>
+                                                                <span className="block">{fmt(d.fast.shia[k])} <span className="text-[11px] font-normal text-slate-500">Shia</span></span>
+                                                            </>
+                                                        ) : (
+                                                            fmt(d.fast[fasting!][k])
                                                         )}
                                                     </td>
-                                                    <td className="px-3 py-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                                                        <span className="hidden sm:inline">{fmtDate(d.ymd, { weekday: "short" })}, </span>
-                                                        {fmtDate(d.ymd, { month: "short", day: "numeric" })}
-                                                    </td>
-                                                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-700 dark:text-slate-300">{fmt(d.fast[fasting].suhoorEnds)}</td>
-                                                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums font-semibold text-amber-700 dark:text-amber-400">{fmt(d.fast[fasting].iftar)}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            ) : (
-                                <p className="px-4 py-4 text-sm text-slate-600 dark:text-slate-300">Choose Sunni or Shia to see the Ramadan timetable.</p>
-                            )}
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         </Card>
                     )}
+
+                    {facts && place && (
+                        <section aria-labelledby="ramadan-facts" className="rounded-3xl border border-amber-200 bg-white p-5 dark:border-amber-900/40 dark:bg-slate-900 md:p-6">
+                            <h2 id="ramadan-facts" className="font-semibold text-slate-900 dark:text-white">Ramadan {year} in {place.name} at a glance</h2>
+                            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                                {[
+                                    ["First fast", `${fmtDate(facts.first.ymd, { weekday: "short", month: "short", day: "numeric" })}: ${formatFastLength(facts.first.sunni)} (Sunni), ${formatFastLength(facts.first.shia)} (Shia)`],
+                                    ["Last fast", `${fmtDate(facts.last.ymd, { weekday: "short", month: "short", day: "numeric" })}: ${formatFastLength(facts.last.sunni)} (Sunni), ${formatFastLength(facts.last.shia)} (Shia)`],
+                                    ["Shortest and longest fast", `${formatFastLength(facts.shortest.sunni)} on day ${facts.shortest.hijriDay} and ${formatFastLength(facts.longest.sunni)} on day ${facts.longest.hijriDay} (Sunni times)`],
+                                    ["Eid al-Fitr", `Expected ${fmtDate(facts.eid, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}`],
+                                ].map(([k, v]) => (
+                                    <div key={k}>
+                                        <dt className="font-medium text-slate-900 dark:text-white">{k}</dt>
+                                        <dd className="text-slate-600 dark:text-slate-300">{v}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                            {facts.oddNights.length > 0 && (
+                                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                                    <span className="font-medium text-slate-900 dark:text-white">Odd nights of the last ten: </span>
+                                    {facts.oddNights.map((n) => `night ${n.night} begins at Maghrib on ${fmtDate(n.evening, { weekday: "short", month: "short", day: "numeric" })}`).join("; ")}.
+                                </p>
+                            )}
+                            <p className="mt-3 text-sm">
+                                <Link to={`/prayer-times/${place.slug}`} className="font-medium text-amber-700 hover:underline dark:text-amber-400">All five prayer times in {place.name} today</Link>
+                            </p>
+                        </section>
+                    )}
+
+                    {city && place && <NearbyCities base="/ramadan" place={place} heading={`Ramadan ${year} in more cities in ${countryName(place.countryCode)}`} />}
 
                     <div className="flex items-center justify-center gap-3">
                         <Button variant="outline" size="sm" onClick={() => setYear(year - 1)}>Ramadan {year - 1}</Button>
@@ -229,6 +310,8 @@ export default function Ramadan() {
                         Shia times use the Jafari method, where Maghrib comes after the redness in the east fades. Your choice is saved on this device, and all times are calculated here.
                         Many people stop eating a few minutes before Fajr; follow your local mosque.
                     </p>
+
+                    {!city && <CityDirectory base="/ramadan" heading={`Ramadan ${year} Suhoor and Iftar times by city`} />}
                 </div>
             </section>
         </div>

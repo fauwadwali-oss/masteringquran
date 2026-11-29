@@ -189,7 +189,7 @@ export function placeLabel(p: Place) {
 }
 
 // City page title and description; scripts/prerender/prayer-pages.mjs uses the same functions.
-export const cityTitle = (p: Place) => `Prayer Times in ${placeLabel(p)} Today | Mastering Quran`;
+export const cityTitle = (p: Place) => `Prayer Times in ${placeLabel(p)} Today`;
 export const cityDescription = (p: Place) =>
     `Today's Fajr, Sunrise, Dhuhr, Asr, Maghrib and Isha times in ${placeLabel(p)}, with a countdown to the next prayer, a monthly timetable and the Qibla direction.`;
 
@@ -319,10 +319,53 @@ export function upcomingRamadanYear(today: [number, number, number]) {
     return ended ? today[0] + 1 : today[0];
 }
 
+// In Pakistan, India and Bangladesh the pre-dawn meal is searched for and spoken of as
+// "Sehri", and the month as "Ramzan".
+const SOUTH_ASIA = new Set(["PK", "IN", "BD"]);
+export const suhoorWord = (p?: Pick<Place, "countryCode"> | null) => (p && SOUTH_ASIA.has(p.countryCode ?? "") ? "Sehri" : "Suhoor");
+
 // Ramadan city page title and description; scripts/prerender/prayer-pages.mjs uses the same functions.
-export const ramadanCityTitle = (p: Place, year: number) => `Ramadan ${year} in ${placeLabel(p)}: Suhoor and Iftar Times | Mastering Quran`;
+// Titles stay near 60 characters so search results don't cut them.
+export const ramadanCityTitle = (p: Place, year: number) =>
+    SOUTH_ASIA.has(p.countryCode ?? "")
+        ? `Ramzan ${year} ${placeLabel(p)}: Sehri & Iftar Timings`
+        : `Ramadan ${year} ${placeLabel(p)}: Suhoor & Iftar Times`;
 export const ramadanCityDescription = (p: Place, year: number) =>
-    `Suhoor (Fajr) and Iftar (Maghrib) times in ${placeLabel(p)} for every day of Ramadan ${year}, with the expected start date and the odd nights of the last ten.`;
-export const ramadanHubTitle = (year: number) => `Ramadan ${year}: Dates, Suhoor and Iftar Times | Mastering Quran`;
+    SOUTH_ASIA.has(p.countryCode ?? "")
+        ? `Ramzan ${year} calendar for ${placeLabel(p)}: Sehri and Iftar timings for every day of Ramadan, Sunni and Shia, with the start date, Eid and the odd nights.`
+        : `Suhoor and Iftar times in ${placeLabel(p)} for every day of Ramadan ${year}, Sunni and Shia, with the expected start date, Eid and the odd nights of the last ten.`;
+export const ramadanHubTitle = (year: number) => `Ramadan ${year} Calendar: Dates, Suhoor & Iftar Times`;
 export const ramadanHubDescription = (year: number) =>
-    `When Ramadan ${year} is expected to begin, with Suhoor and Iftar times for every day in any city, a 30-day Quran reading plan and Ramadan duas.`;
+    `When Ramadan ${year} is expected to begin and end, with Suhoor (Sehri) and Iftar times for every day in 864 cities, a 30-day Quran reading plan and Ramadan duas.`;
+
+/** Length of a fast, for example "12 h 28 min". */
+export function formatFastLength(ms: number) {
+    const mins = Math.round(ms / 60000);
+    return `${Math.floor(mins / 60)} h ${mins % 60} min`;
+}
+
+/**
+ * Facts for a Ramadan city page, all calculated: fast lengths (Suhoor end to Iftar) on the
+ * first and last day and the longest and shortest, the expected Eid al-Fitr date, and the
+ * evenings on which the odd nights of the last ten begin (night 21 begins at Maghrib on day 20).
+ */
+export function ramadanFacts(place: Place, settings: PrayerSettings, days: { ymd: [number, number, number]; hijriDay: number }[]) {
+    if (!days.length) return null;
+    const len = (d: { ymd: [number, number, number] }) => {
+        const f = fastTimes(place, settings, d.ymd);
+        return { sunni: f.sunni.iftar.getTime() - f.sunni.suhoorEnds.getTime(), shia: f.shia.iftar.getTime() - f.shia.suhoorEnds.getTime() };
+    };
+    const lengths = days.map((d) => ({ ...d, ...len(d) }));
+    const bySunni = [...lengths].sort((a, b) => a.sunni - b.sunni);
+    const byDay = new Map(days.map((d) => [d.hijriDay, d.ymd]));
+    return {
+        first: lengths[0],
+        last: lengths[lengths.length - 1],
+        shortest: bySunni[0],
+        longest: bySunni[bySunni.length - 1],
+        eid: addDays(days[days.length - 1].ymd, 1),
+        oddNights: [21, 23, 25, 27, 29]
+            .filter((n) => byDay.has(n - 1))
+            .map((n) => ({ night: n, evening: byDay.get(n - 1)! })),
+    };
+}
