@@ -478,10 +478,8 @@ const routes = allRoutes
     .filter(p => p !== "*" && p !== namesPath && p !== quranIndexPath && !publicPagePaths.has(p) && !p.includes(":") && !prayer.staticRoutes.has(p));
 fs.writeFileSync(
     path.join(DIST, "_redirects"),
-    routes
-        .filter(p => p !== faqPath)
-        .map(p => `${p} / 200`)
-        .join("\n") + "\n"
+    // Redirects first: Pages applies the first rule that matches.
+    [...prayer.redirects, ...routes.filter(p => p !== faqPath).map(p => `${p} / 200`)].join("\n") + "\n"
 );
 
 write(

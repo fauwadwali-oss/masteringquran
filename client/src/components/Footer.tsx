@@ -36,6 +36,7 @@ export default function Footer() {
                     <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-white">Daily</h2>
                     <div className="flex flex-col gap-3 text-sm">
                         <FooterLink to="/prayer-times" icon={BookOpen} label="Prayer Times" />
+                        <FooterLink to="/ramadan" icon={BookOpen} label="Ramadan" />
                         <FooterLink to="/duas" icon={Heart} label="Duas" />
                         <FooterLink to="/adhkar" icon={Heart} label="Adhkar" />
                         <FooterLink to="/plans" icon={BookOpen} label="Reading Plans" />
