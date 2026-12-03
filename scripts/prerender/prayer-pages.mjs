@@ -35,8 +35,10 @@ export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBo
     }
 
     const now = new Date();
-    // lastmod: city pages carry this month's timetable, so they change on the 1st of each month.
-    const PRAYER_SOURCES = ["client/public/data/cities.json", "client/src/lib/prayer.ts", "scripts/prerender/prayer-pages.mjs"];
+    // lastmod: the city data and the prayer-time calculation. This file is left out
+    // because it also holds sitemap code; edits to that shouldn't re-date 1,700 pages.
+    // City pages carry this month's timetable, so they also change on the 1st of each month.
+    const PRAYER_SOURCES = ["client/public/data/cities.json", "client/src/lib/prayer.ts"];
     const monthStart = `${now.toISOString().slice(0, 7)}-01`;
     const cityLastmod = lastmod.latest(...PRAYER_SOURCES, monthStart);
     const methodLabel = (id) => P.METHODS.find((m) => m.id === id)?.label ?? id;
