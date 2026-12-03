@@ -12,6 +12,12 @@ export function createLastmod(ROOT) {
     const today = new Date().toISOString().slice(0, 10);
     const cache = new Map();
     const git = args => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    let shallow = false;
+    try {
+        shallow = git(["rev-parse", "--is-shallow-repository"]) === "true";
+    } catch {}
+    // In a shallow clone every file looks last changed in the newest commit.
+    if (shallow) throw new Error("lastmod: shallow git clone; fetch full history (git fetch --unshallow, or fetch-depth: 0) so sitemap dates are real");
 
     function dateOf(rel) {
         if (cache.has(rel)) return cache.get(rel);
