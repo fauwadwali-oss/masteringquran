@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
 import { renderPrayerPages } from "./prayer-pages.mjs";
+import { createLastmod } from "./lastmod.mjs";
 
 // The Capacitor apps bundle dist/public, and 6,000+ crawler pages don't belong there.
 if (process.env.SKIP_PRERENDER) {
@@ -19,6 +20,7 @@ if (process.env.SKIP_PRERENDER) {
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const DIST = path.join(ROOT, "dist", "public");
 const ORIGIN = "https://masteringquran.com";
+const lastmod = createLastmod(ROOT);
 const snapshot = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "data", "quran-snapshot.json"), "utf8"));
 const duasData = JSON.parse(fs.readFileSync(path.join(ROOT, "client", "src", "data", "duas.json"), "utf8"));
 const duaCount = duasData.duas.length;
@@ -448,19 +450,33 @@ const prayer = await renderPrayerPages({
     setBody,
     esc,
     write,
+    lastmod,
 });
 
 // Sitemap: keep the hand-written static routes, add every surah, ayah and city page.
+// Each URL's <lastmod> is the date its source last changed (see lastmod.mjs).
 const sitemapFile = path.join(DIST, "sitemap.xml");
-const sitemap = fs.readFileSync(sitemapFile, "utf8");
+const sitemap = fs.readFileSync(sitemapFile, "utf8").replace(/(<loc>([^<]+)<\/loc>)(\s*)/g, (_, locTag, loc, ws) => {
+    const p = new URL(loc).pathname;
+    const date = lastmod.routeDate(p, ...(prayer.hubLastmod[p] ? [prayer.hubLastmod[p]] : []));
+    return `${locTag}${ws}<lastmod>${date}</lastmod>${ws}`;
+});
+// Surah and ayah pages change only when the Quran snapshot is rebuilt.
+const quranLastmod = lastmod.latest("scripts/prerender/data/quran-snapshot.json", "scripts/prerender/build-snapshot.mjs");
 const entries = surahs
     .flatMap(s => [
-        `  <url><loc>${ORIGIN}/quran/${s.number}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`,
-        ...s.verses.map(v => `  <url><loc>${ORIGIN}/quran/${s.number}/${v.n}</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>`),
+        `  <url><loc>${ORIGIN}/quran/${s.number}</loc><lastmod>${quranLastmod}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>`,
+        ...s.verses.map(v => `  <url><loc>${ORIGIN}/quran/${s.number}/${v.n}</loc><lastmod>${quranLastmod}</lastmod><changefreq>yearly</changefreq><priority>0.6</priority></url>`),
     ])
     .join("\n");
 const fullSitemap = sitemap.replace("</urlset>", `${entries}\n${prayer.sitemap.join("\n")}\n</urlset>`);
 fs.writeFileSync(sitemapFile, fullSitemap);
+// One sitemap file holds at most 50,000 URLs and 50 MB; past that it needs a sitemap index.
+const urlCount = (fullSitemap.match(/<url>/g) || []).length;
+if (urlCount > 50000 || Buffer.byteLength(fullSitemap) > 50 * 1024 * 1024) throw new Error(`sitemap has ${urlCount} URLs, ${Buffer.byteLength(fullSitemap)} bytes: split it with a sitemap index`);
+for (const [, block] of fullSitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)) {
+    if (!/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/.test(block)) throw new Error(`sitemap entry without <lastmod>: ${block.trim()}`);
+}
 // A sitemap URL with no page of its own would serve the homepage under the wrong address.
 for (const [, loc] of fullSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
     const p = new URL(loc).pathname;
