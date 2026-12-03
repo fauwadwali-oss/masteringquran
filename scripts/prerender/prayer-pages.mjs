@@ -10,7 +10,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
-export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBody, esc, write }) {
+export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBody, esc, write, lastmod }) {
     const bundle = path.join(os.tmpdir(), `mq-prayer-lib-${process.pid}.mjs`);
     await build({
         entryPoints: [path.join(ROOT, "client", "src", "lib", "prayer.ts")],
@@ -35,6 +35,10 @@ export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBo
     }
 
     const now = new Date();
+    // lastmod: city pages carry this month's timetable, so they change on the 1st of each month.
+    const PRAYER_SOURCES = ["client/public/data/cities.json", "client/src/lib/prayer.ts", "scripts/prerender/prayer-pages.mjs"];
+    const monthStart = `${now.toISOString().slice(0, 7)}-01`;
+    const cityLastmod = lastmod.latest(...PRAYER_SOURCES, monthStart);
     const methodLabel = (id) => P.METHODS.find((m) => m.id === id)?.label ?? id;
     const sitemap = [];
 
@@ -83,7 +87,7 @@ export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBo
                 body,
             ),
         );
-        sitemap.push(`  <url><loc>${ORIGIN}${pathname}</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>`);
+        sitemap.push(`  <url><loc>${ORIGIN}${pathname}</loc><lastmod>${cityLastmod}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>`);
     }
 
     // Hub page: every city with a page, grouped by country, biggest countries first.
@@ -105,6 +109,10 @@ export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBo
     const span = rdays.length
         ? `expected to begin on ${fmtDay(rdays[0].ymd, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} and end on ${fmtDay(rdays[rdays.length - 1].ymd, { month: "long", day: "numeric" })} (${rdays[0].hijriYear} AH)`
         : "";
+    // Ramadan pages switch to next year's Ramadan the day after this year's ends.
+    const prevEnd = P.ramadanDates(year - 1).at(-1)?.ymd;
+    const ramadanSince = prevEnd ? new Date(Date.UTC(prevEnd[0], prevEnd[1] - 1, prevEnd[2] + 1)).toISOString().slice(0, 10) : lastmod.today;
+    const ramadanLastmod = lastmod.latest(...PRAYER_SOURCES, ramadanSince);
     const moonNote = `<p class="src">Dates follow the Umm al-Qura calendar. Ramadan begins with the moon sighting, so your community may start a day earlier or later. Times are calculated with the open-source adhan library using the method mosques in each country usually use.</p>`;
 
     for (const c of paged) {
@@ -130,7 +138,7 @@ export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBo
             `ramadan/${c.slug}.html`,
             setBody(setHead(template, { title: P.ramadanCityTitle(c, year), description: P.ramadanCityDescription(c, year), pathname }), body),
         );
-        sitemap.push(`  <url><loc>${ORIGIN}${pathname}</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>`);
+        sitemap.push(`  <url><loc>${ORIGIN}${pathname}</loc><lastmod>${ramadanLastmod}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`);
     }
 
     const ramadanHub =
@@ -143,5 +151,7 @@ export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBo
         moonNote;
     write("ramadan.html", setBody(setHead(template, { title: P.ramadanHubTitle(year), description: P.ramadanHubDescription(year), pathname: "/ramadan" }), ramadanHub));
 
-    return { sitemap, staticRoutes: new Set(["/prayer-times", "/ramadan"]), count: paged.length, ramadanYear: year };
+    // Hubs list every city; they change with the city data, not with the month.
+    const hubLastmod = { "/prayer-times": lastmod.latest(...PRAYER_SOURCES), "/ramadan": ramadanLastmod };
+    return { sitemap, hubLastmod, staticRoutes: new Set(["/prayer-times", "/ramadan"]), count: paged.length, ramadanYear: year };
 }
