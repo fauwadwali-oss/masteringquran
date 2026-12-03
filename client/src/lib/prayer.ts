@@ -54,6 +54,8 @@ export interface Place {
     timeZone: string;
     slug?: string;
     hasPage?: boolean;
+    /** Another city in the same country has this name (Suzhou, Jiangsu and Suzhou, Anhui). */
+    sameName?: boolean;
 }
 
 const METHOD_BY_COUNTRY: Record<string, MethodId> = {
@@ -185,11 +187,26 @@ export function countryName(cc?: string) {
 
 export function placeLabel(p: Place) {
     if (p.countryCode === "US" && p.region) return `${p.name}, ${p.region}`;
-    return [p.name, countryName(p.countryCode)].filter(Boolean).join(", ");
+    return [p.name, p.sameName ? p.region : "", countryName(p.countryCode)].filter(Boolean).join(", ");
 }
 
+/** Flags cities whose name repeats within their country, so their labels add the region. */
+export function markSameName<T extends Place>(places: T[]): T[] {
+    const key = (p: Place) => `${p.name.toLowerCase()}|${p.countryCode ?? ""}`;
+    const counts = new Map<string, number>();
+    for (const p of places) counts.set(key(p), (counts.get(key(p)) ?? 0) + 1);
+    for (const p of places) if ((counts.get(key(p)) ?? 0) > 1) p.sameName = true;
+    return places;
+}
+
+// Search results show about 60 title characters. Long city names drop the brand
+// rather than push the page's own words past the cut.
+const TITLE_MAX = 70;
+const BRAND = " | Mastering Quran";
+const branded = (title: string) => (title.length + BRAND.length <= TITLE_MAX ? title + BRAND : title);
+
 // City page title and description; scripts/prerender/prayer-pages.mjs uses the same functions.
-export const cityTitle = (p: Place) => `Prayer Times in ${placeLabel(p)} Today | Mastering Quran`;
+export const cityTitle = (p: Place) => branded(`Prayer Times in ${placeLabel(p)} Today`);
 export const cityDescription = (p: Place) =>
     `Today's Fajr, Sunrise, Dhuhr, Asr, Maghrib and Isha times in ${placeLabel(p)}, with a countdown to the next prayer, a monthly timetable and the Qibla direction.`;
 
@@ -235,9 +252,11 @@ export function loadCities(): Promise<Place[]> {
             return r.json() as Promise<CityRow[]>;
         })
         .then((rows) =>
-            rows.map(([slug, name, region, cc, lat, lon, tz, , page]) => ({
-                slug, name, region, countryCode: cc, latitude: lat, longitude: lon, timeZone: tz, hasPage: page === 1,
-            })),
+            markSameName(
+                rows.map(([slug, name, region, cc, lat, lon, tz, , page]): Place => ({
+                    slug, name, region, countryCode: cc, latitude: lat, longitude: lon, timeZone: tz, hasPage: page === 1,
+                })),
+            ),
         )
         .catch((e) => {
             citiesPromise = null;
@@ -320,7 +339,11 @@ export function upcomingRamadanYear(today: [number, number, number]) {
 }
 
 // Ramadan city page title and description; scripts/prerender/prayer-pages.mjs uses the same functions.
-export const ramadanCityTitle = (p: Place, year: number) => `Ramadan ${year} in ${placeLabel(p)}: Suhoor and Iftar Times | Mastering Quran`;
+export const ramadanCityTitle = (p: Place, year: number) => {
+    const title = `Ramadan ${year} in ${placeLabel(p)}: Suhoor and Iftar Times`;
+    // Very long place names (Santiago de los Caballeros, Dominican Republic) also lose "Times".
+    return title.length > TITLE_MAX ? title.slice(0, -" Times".length) : branded(title);
+};
 export const ramadanCityDescription = (p: Place, year: number) =>
     `Suhoor (Fajr) and Iftar (Maghrib) times in ${placeLabel(p)} for every day of Ramadan ${year}, with the expected start date and the odd nights of the last ten.`;
 export const ramadanHubTitle = (year: number) => `Ramadan ${year}: Dates, Suhoor and Iftar Times | Mastering Quran`;
