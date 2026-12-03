@@ -31,8 +31,10 @@ const template = fs.readFileSync(path.join(DIST, "index.html"), "utf8");
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // Titles and descriptions must match what client/src/pages/Quran.tsx sets after load.
-const surahTitle = s => `Surah ${s.nameSimple} (${s.number}) - Arabic, Translation and Tafsir | Mastering Quran`;
-const ayahTitle = (s, a) => `Surah ${s.nameSimple} ${s.number}:${a} - Translation and Tafsir | Mastering Quran`;
+// The brand is dropped when it would push a title past 70 characters (long surah names).
+const branded = t => (t.length + " | Mastering Quran".length <= 70 ? `${t} | Mastering Quran` : t);
+const surahTitle = s => branded(`Surah ${s.nameSimple} (${s.number}) - Arabic, Translation and Tafsir`);
+const ayahTitle = (s, a) => branded(`Surah ${s.nameSimple} ${s.number}:${a} - Translation and Tafsir`);
 const surahDescription = s =>
     `Read Surah ${s.nameSimple} (${s.nameTranslated}), chapter ${s.number} of the Quran, ${s.versesCount} verses, in Arabic with English translation, word-by-word study, audio recitation and 10 tafsirs.`;
 const ayahDescription = (s, a) =>
@@ -305,7 +307,8 @@ write(
 );
 
 // /quran: without its own page the SPA rewrite served the homepage shell, whose
-// canonical is "/". The reader moves to /quran/N on load, so /quran stays out of the sitemap.
+// canonical is "/". It is the linked index of all 114 surahs, so it is in the sitemap
+// (client/public/sitemap.xml) even though the reader moves to /quran/N once it loads.
 const quranIndexPath = "/quran";
 write(
     "quran.html",

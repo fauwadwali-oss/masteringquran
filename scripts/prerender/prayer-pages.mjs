@@ -24,9 +24,9 @@ export async function renderPrayerPages({ ROOT, ORIGIN, template, setHead, setBo
     fs.rmSync(bundle, { force: true });
 
     const rows = JSON.parse(fs.readFileSync(path.join(ROOT, "client", "public", "data", "cities.json"), "utf8"));
-    const cities = rows.map(([slug, name, region, cc, lat, lon, tz, pop, page]) => ({
+    const cities = P.markSameName(rows.map(([slug, name, region, cc, lat, lon, tz, pop, page]) => ({
         slug, name, region, countryCode: cc, latitude: lat, longitude: lon, timeZone: tz, population: pop, hasPage: page === 1,
-    }));
+    })));
     const paged = cities.filter((c) => c.hasPage);
     const byCountry = new Map();
     for (const c of paged) {

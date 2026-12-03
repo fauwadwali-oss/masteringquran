@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings, formatTime, ramadanDates, searchCities, timesFor, toHijri, type Place } from "@/lib/prayer";
+import { cityTitle, defaultSettings, formatTime, markSameName, placeLabel, ramadanCityTitle, ramadanDates, searchCities, timesFor, toHijri, type Place } from "@/lib/prayer";
 import { hijriDate, hijriToGregorian, upcomingEvents } from "@/lib/hijri";
 import { prayerCalendar } from "@/lib/prayer-ics";
 
@@ -65,5 +65,23 @@ describe("calendar reminders", () => {
         expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(10);
         expect(ics).toContain("DTSTART:20261019T180700Z");
         expect(ics.split("\r\n").every((l) => l.length <= 75)).toBe(true);
+    });
+});
+
+describe("city labels and titles", () => {
+    const city = (name: string, region: string, countryCode: string): Place => ({ name, region, countryCode, latitude: 0, longitude: 0, timeZone: "UTC" });
+
+    it("adds the region only when a city's name repeats in its country", () => {
+        const [a, b, c] = markSameName([city("Suzhou", "Jiangsu", "CN"), city("Suzhou", "Anhui", "CN"), city("Wuhan", "Hubei", "CN")]);
+        expect(placeLabel(a)).toBe("Suzhou, Jiangsu, China");
+        expect(placeLabel(b)).toBe("Suzhou, Anhui, China");
+        expect(placeLabel(c)).toBe("Wuhan, China");
+        expect(ramadanCityTitle(a, 2027)).not.toBe(ramadanCityTitle(b, 2027));
+    });
+
+    it("keeps titles within 70 characters where it can", () => {
+        expect(cityTitle(city("Wuhan", "Hubei", "CN"))).toBe("Prayer Times in Wuhan, China Today | Mastering Quran");
+        expect(ramadanCityTitle(city("Abu Dhabi", "Abu Dhabi", "AE"), 2027)).toBe("Ramadan 2027 in Abu Dhabi, United Arab Emirates: Suhoor and Iftar");
+        expect(ramadanCityTitle(city("Southend-on-Sea", "England", "GB"), 2027).length).toBeLessThanOrEqual(70);
     });
 });

@@ -95,6 +95,9 @@ function translationStyle(id: string) {
 }
 
 // Strip HTML footnote markers from Quran.com translation text
+// Same rule as scripts/prerender/generate.mjs: drop the brand when the title would pass 70 characters.
+const quranTitle = (title: string) => (title.length + " | Mastering Quran".length <= 70 ? `${title} | Mastering Quran` : title);
+
 const cleanTranslation = (text: string | undefined | null): string =>
     (text || "").replace(/<sup[^>]*>.*?<\/sup>/g, "").replace(/<[^>]+>/g, "").trim();
 
@@ -714,9 +717,9 @@ export default function Quran() {
             <SEO
                 title={
                     currentSurah && viewMode === "surah" && targetFromPath?.ayah && targetFromPath.surah === currentSurah.number
-                        ? `Surah ${currentSurah.englishName} ${currentSurah.number}:${targetFromPath.ayah} - Translation and Tafsir | Mastering Quran`
+                        ? quranTitle(`Surah ${currentSurah.englishName} ${currentSurah.number}:${targetFromPath.ayah} - Translation and Tafsir`)
                         : currentSurah && viewMode === "surah"
-                          ? `Surah ${currentSurah.englishName} (${currentSurah.number}) - Arabic, Translation and Tafsir | Mastering Quran`
+                          ? quranTitle(`Surah ${currentSurah.englishName} (${currentSurah.number}) - Arabic, Translation and Tafsir`)
                           : "Quran Reader | Word-by-Word Translation and Tafsir"
                 }
                 description={
