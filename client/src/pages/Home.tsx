@@ -9,6 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import SEO from "@/components/SEO";
 import TodayStrip from "@/components/TodayStrip";
 import ReadingPaceWidget from "@/components/ReadingPaceWidget";
+import GetTheApp from "@/components/GetTheApp";
+import { isNativePlatform } from "@/lib/api";
 
 export default function Home() {
     const [lastSurah] = useState(() => {
@@ -108,6 +110,21 @@ export default function Home() {
                 </div>
             </section>
 
+
+            {!isNativePlatform() && (
+                <section className="border-t border-slate-100 bg-slate-50 px-6 py-10 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="mx-auto max-w-6xl">
+                        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                            <div>
+                                <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Take it with you</h2>
+                                <p className="mt-2 text-slate-600 dark:text-slate-300">Mastering Quran on your phone, with recitation that keeps playing when the screen is locked.</p>
+                            </div>
+                            <Link to="/app" className="inline-flex min-h-11 items-center gap-2 font-semibold text-emerald-700 hover:underline dark:text-emerald-400">About the apps<ArrowRight className="h-4 w-4" /></Link>
+                        </div>
+                        <GetTheApp />
+                    </div>
+                </section>
+            )}
 
             <section className="bg-[#0B2545] px-6 py-10 text-white">
                 <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-2">

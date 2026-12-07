@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { isNativePlatform } from "@/lib/api";
 import { BookOpen, Heart, Mail, Sparkles } from "lucide-react";
 
 export default function Footer() {
@@ -48,6 +49,7 @@ export default function Footer() {
                     <div className="flex flex-col gap-3 text-sm">
                         <FooterLink to="/about" label="About" />
                         <FooterLink to="/faq" label="FAQ" />
+                        {!isNativePlatform() && <FooterLink to="/app" label="Get the app" />}
                         <FooterLink to="/support" label="Support" />
                         <FooterLink to="/sources" label="Sources" />
                         <FooterLink to="/in-loving-memory" label="In Loving Memory" />
