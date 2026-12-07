@@ -64,6 +64,7 @@ const LearnGraduation = lazy(() => import("./pages/learn/Graduation"));
 const Tribute = lazy(() => import("./pages/Tribute"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Support = lazy(() => import("./pages/Support"));
+const GetApp = lazy(() => import("./pages/GetApp"));
 const Terms = lazy(() => import("./pages/Terms"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -129,6 +130,7 @@ function App() {
                       <Route path="/about" element={<About />} />
                       <Route path="/faq" element={<FAQ />} />
                       <Route path="/support" element={<Support />} />
+                      <Route path="/app" element={<GetApp />} />
                       <Route path="/sources" element={<Sources />} />
                       <Route path="/auth/callback" element={<AuthCallback />} />
                       <Route path="/auth/reset-password" element={<ResetPassword />} />
