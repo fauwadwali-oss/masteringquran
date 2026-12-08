@@ -30,7 +30,7 @@ LABELS = {'en-tafisr-ibn-kathir': 'Tafsir Ibn Kathir', 'en-al-jalalayn': 'Tafsir
 
 # Spoken-only respellings for transliterations the TTS garbles. The on-screen
 # excerpt stays verbatim; the source's backtick (for ʿayn) is never voiced.
-SPOKEN = {'Ya`qub': 'Yaqoob', 'Khushu`': 'Khushoo'}
+SPOKEN = {'Ya`qub': 'Yaqoob', 'Khushu`': 'Khushoo', 'Mujahid': 'Mujaahid', 'Adhan': 'Azaan', 'Ayah': 'Aayah'}
 
 
 def spoken_form(text):
@@ -96,13 +96,17 @@ def build_manifest(batch):
                    'translation': eng[s - 1]['ayahs'][a - 1]['text']} for a in ayahs]
         # Balance quotes over the whole passage: a speech may open in the first ayah and close in the last.
         trans = clean_translation(' '.join(v['translation'] for v in verses))
+        # Joining ayahs can leave a stray capital or a missing stop/closing quote; fix per verse, logged in selections.json.
+        for a, b in sel.get('translation_replace', []):
+            assert a in trans, f'{slug}: {a!r} not in translation'
+            trans = trans.replace(a, b)
         # A dash/comma ending means the sentence runs into the next ayah: widen the range or pick another verse.
         assert not trans.rstrip().endswith(('-', '—', ',', ';')), f'{slug}: translation ends mid-sentence'
         label = LABELS[ed]
         # Spoken "Tafseer" — VocalLab mispronounces "Tafsir"; on-screen spelling is unchanged.
         spoken = label.replace('Tafsir', 'Tafseer')
         narration = f"{trans.replace('[', '').replace(']', '')} {spoken}. {spoken_form(quote.strip(' ,'))}"
-        if narration[-1] not in '.!?':
+        if narration.rstrip('"”’\'')[-1:] not in tuple('.!?'):  # a closing quote after the stop is fine
             narration += '.'
         ref = f'{s}:{ayahs[0]}' + (f'–{ayahs[-1]}' if len(ayahs) > 1 else '')
         items.append({
