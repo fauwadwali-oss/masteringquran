@@ -12,7 +12,7 @@ export default function GetApp() {
         <div className="min-h-screen bg-slate-50 px-6 py-12 font-sans dark:bg-slate-950">
             <SEO
                 title="Get the Mastering Quran App for Android and iPhone"
-                description="Download Mastering Quran for Android on Google Play, or join the iPhone beta on TestFlight. Free, no ads, with the same account as the website."
+                description="Download Mastering Quran for iPhone on the App Store and for Android on Google Play. Free, no ads, with the same account as the website."
                 canonicalPath="/app"
             />
             <div className="mx-auto max-w-3xl space-y-8 leading-relaxed text-slate-700 dark:text-slate-300">
