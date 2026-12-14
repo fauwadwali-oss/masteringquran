@@ -3,12 +3,14 @@
 // that fetches grounding data from Quran.com API and our nwv-islamic-data mirror.
 
 import { corsHeaders, getSupabaseUser, jsonResponse, preflight, type SupabaseEnv } from "../_lib/auth";
-import { claimQuestion, parseAskBody } from "../_lib/ask-input";
+import { buildMessages, claimQuestion, parseAskBody } from "../_lib/ask-input";
+import { checkHadithCitations } from "../_lib/hadith-check";
 import { ISLAMIC_DATA_BASE as DATA_BASE, HADITH_COLLECTION_NAMES, gradeSummary, GRADE_SUMMARY_LABEL, hadithCitation, matchesPublishedNumber, searchHadith, sunnahUrl, type HadithRecord } from "../../client/src/lib/hadith";
 import duasData from "../../client/src/data/duas.json";
 import namesData from "../../client/src/data/names.json";
 import { sourcesFrom, TAFSIR_NAMES } from "../_lib/ask-sources";
 import { QuoteStream, createQuranComLookup, seedVerse } from "../_lib/quran-quotes";
+import { SURAHS } from "../_lib/quran-surahs";
 
 interface Env extends SupabaseEnv {
     ANTHROPIC_API_KEY: string;
@@ -174,13 +176,25 @@ const TAFSIR_EDITIONS = new Set([
 ]);
 
 const isVerse = (surah: unknown, ayah: unknown) =>
-    Number.isInteger(surah) && Number.isInteger(ayah) && (surah as number) >= 1 && (surah as number) <= 114 && (ayah as number) >= 1 && (ayah as number) <= 286;
+    Number.isInteger(surah) && Number.isInteger(ayah) && (ayah as number) >= 1 && (ayah as number) <= (SURAHS[(surah as number) - 1]?.[1] ?? 0);
 
-async function loadCollection(collection: string): Promise<HadithRecord[] | null> {
-    if (!Object.hasOwn(HADITH_COLLECTION_NAMES, collection)) return null;
-    const r = await fetch(`${DATA_BASE}/hadith/editions/eng-${collection}.min.json`);
-    if (!r.ok) return null;
-    return ((await r.json()) as { hadiths?: HadithRecord[] }).hadiths ?? [];
+/** Per-answer state shared by the tool calls: collections already downloaded, and the reader's abort signal. */
+interface ToolContext {
+    collections: Map<string, Promise<HadithRecord[] | null>>;
+    signal: AbortSignal;
+}
+
+function loadCollection(collection: string, ctx: ToolContext): Promise<HadithRecord[] | null> {
+    if (!Object.hasOwn(HADITH_COLLECTION_NAMES, collection)) return Promise.resolve(null);
+    // Several tool calls in one answer often hit the same collection: download and parse it once.
+    let p = ctx.collections.get(collection);
+    if (!p) {
+        p = fetch(`${DATA_BASE}/hadith/editions/eng-${collection}.min.json`, { signal: ctx.signal, cf: { cacheTtl: 604800, cacheEverything: true } } as RequestInit)
+            .then(async (r) => (r.ok ? (((await r.json()) as { hadiths?: HadithRecord[] }).hadiths ?? []) : null))
+            .catch(() => null);
+        ctx.collections.set(collection, p);
+    }
+    return p;
 }
 
 const describeHadith = (h: HadithRecord, collection: string) => ({
@@ -190,13 +204,14 @@ const describeHadith = (h: HadithRecord, collection: string) => ({
     grades: h.grades,
 });
 
-async function executeTool(name: string, input: Record<string, unknown>, env: Env): Promise<unknown> {
+async function executeTool(name: string, input: Record<string, unknown>, ctx: ToolContext): Promise<unknown> {
     try {
         if (name === "get_verse") {
             const { surah, ayah } = input as { surah: number; ayah: number };
             if (!isVerse(surah, ayah)) return { error: "No such verse" };
             const r = await fetch(
                 `https://api.quran.com/api/v4/verses/by_key/${surah}:${ayah}?translations=22,57&language=en&fields=text_uthmani,text_imlaei`,
+                { signal: ctx.signal },
             );
             if (!r.ok) return { error: `Verse ${surah}:${ayah} not found` };
             const d = (await r.json()) as any;
@@ -217,6 +232,7 @@ async function executeTool(name: string, input: Record<string, unknown>, env: En
             const { query } = input as { query: string };
             const r = await fetch(
                 `https://api.quran.com/api/v4/search?q=${encodeURIComponent(query)}&size=10&language=en`,
+                { signal: ctx.signal },
             );
             if (!r.ok) return { error: "The Quran search is not available right now. Say so; do not answer from memory." };
             const d = (await r.json()) as any;
@@ -237,7 +253,7 @@ async function executeTool(name: string, input: Record<string, unknown>, env: En
             const { edition, surah, ayah } = input as { edition: string; surah: number; ayah: number };
             if (!TAFSIR_EDITIONS.has(edition)) return { error: "Unknown tafsir edition" };
             if (!isVerse(surah, ayah)) return { error: "No such verse" };
-            const r = await fetch(`${DATA_BASE}/tafsir/${edition}/${surah}/${ayah}.json`);
+            const r = await fetch(`${DATA_BASE}/tafsir/${edition}/${surah}/${ayah}.json`, { signal: ctx.signal });
             if (!r.ok) return { error: `No ${edition} commentary for ${surah}:${ayah}` };
             const d = (await r.json()) as any;
             return {
@@ -251,7 +267,7 @@ async function executeTool(name: string, input: Record<string, unknown>, env: En
 
         if (name === "get_hadith") {
             const { collection, hadith_number } = input as { collection: string; hadith_number: string };
-            const list = await loadCollection(collection);
+            const list = await loadCollection(collection, ctx);
             if (!list) return { error: `Collection ${collection} not available` };
             const found = list.filter((h) => h.text?.trim() && matchesPublishedNumber(h, collection, hadith_number)).slice(0, 4);
             if (!found.length) return { error: `${HADITH_COLLECTION_NAMES[collection]} ${hadith_number} is not available in this edition` };
@@ -260,7 +276,7 @@ async function executeTool(name: string, input: Record<string, unknown>, env: En
 
         if (name === "search_hadith_collection") {
             const { collection, query } = input as { collection: string; query: string };
-            const list = await loadCollection(collection);
+            const list = await loadCollection(collection, ctx);
             if (!list) return { error: `Collection ${collection} not available` };
             const matches = searchHadith(list, String(query ?? ""), 5);
             return { matches_count: matches.length, note: matches.length ? "Keyword matches; some may be unrelated. Use only those that answer the question." : "No matches in this collection. Try other words or another collection, then say nothing direct was found.", matches: matches.map((h) => ({ ...describeHadith(h, collection), text: h.text.slice(0, 800), truncated: h.text.length > 800 })) };
@@ -439,6 +455,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
     if (!env.ANTHROPIC_API_KEY) return jsonResponse(request, 503, { error: "Ask Wali is not available right now. Please try again later." });
 
+    // Refuse an oversized body before reading it (parseAskBody checks the length again once read).
+    if (Number(request.headers.get("content-length") ?? 0) > 120_000) {
+        return jsonResponse(request, 413, { error: "That conversation is too long. Please reload and start a new one." });
+    }
     const parsed = parseAskBody(await request.text());
     if (!parsed.ok) return jsonResponse(request, parsed.status, { error: parsed.error });
 
@@ -452,7 +472,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         });
     }
 
-    const messages: any[] = [...parsed.history, { role: "user", content: parsed.message }];
+    const messages: any[] = buildMessages(parsed.history, parsed.message);
 
     const { readable, writable } = new TransformStream();
     const writer = writable.getWriter();
@@ -466,7 +486,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     };
 
     // Model text is released a paragraph at a time, after its Quran quotes and references are checked.
-    const quotes = new QuoteStream(createQuranComLookup(), (text) => send({ type: "text", text }));
+    let answer = "";
+    const quotes = new QuoteStream(createQuranComLookup(), (text) => {
+        answer += text;
+        send({ type: "text", text });
+    });
+    const tools: ToolContext = { collections: new Map(), signal: abort.signal };
+    const hadithLookedUp: string[] = [];
 
     (async () => {
         let wrote = false;
@@ -492,8 +518,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
                     const toolResults = await Promise.all(
                         toolUses.map(async (t) => {
-                            const result = await executeTool(t.name!, t.input || {}, env);
+                            const result = await executeTool(t.name!, t.input || {}, tools);
                             const sources = sourcesFrom(t.name!, result);
+                            for (const src of sources) if (src.kind === "hadith") hadithLookedUp.push(src.citation);
                             if (sources.length) send({ type: "sources", sources });
                             return { type: "tool_result", tool_use_id: t.id!, content: JSON.stringify(result) };
                         }),
@@ -511,7 +538,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
                 break;
             }
             if (!wrote) throw new Error("No answer could be written for that question. Please try rephrasing it.");
-            if (quotes.quotes.length) send({ type: "quote_check", quotes: quotes.quotes });
+            // Hadith citations in the answer are compared with what the tools looked up (no new downloads).
+            const loaded = new Map<string, HadithRecord[] | null>();
+            for (const [c, p] of tools.collections) loaded.set(c, await p);
+            const hadith = checkHadithCitations(answer, hadithLookedUp, loaded);
+            if (hadith.length) send({ type: "hadith_check", hadith });
+            // Hadith the server could not confirm are flagged like unverified Quran references, so the
+            // current page highlights them; confirmed ones stay out so the Quran badge keeps its meaning.
+            const checks = [...quotes.quotes, ...hadith.filter((h) => h.status !== "verified")];
+            if (checks.length) send({ type: "quote_check", quotes: checks });
             send({ type: "done" });
         } catch (err) {
             // Release (checked) whatever the model already wrote before reporting the error.

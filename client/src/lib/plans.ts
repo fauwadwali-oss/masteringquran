@@ -33,8 +33,9 @@ const thirtyJuzPlan: ReadingPlan = {
 const thirtyWeekJuzPlan: ReadingPlan = {
     id: "30-week-juz",
     name: "One Juz per week",
+    // 30 readings (one per week) spread over 210 days; progress counts readings, not days.
     duration_days: 210, // 30 weeks × 7 days
-    blurb: "Steady, sustainable — one Juz per week across seven months.",
+    blurb: "Steady, sustainable: one Juz per week, 30 weekly readings across seven months.",
     emoji: "📅",
     days: Array.from({ length: 30 }, (_, i) => ({
         kind: "juz" as const,
@@ -43,12 +44,13 @@ const thirtyWeekJuzPlan: ReadingPlan = {
     })),
 };
 
-// "Surah-a-day" — first 60 short surahs in a 60-day plan
+// "Surah-a-day": the last 60 surahs, Ar-Rahman (55) to An-Nas (114), which span Juz 27 to 30.
+// The id and day count stay the same so saved progress still lines up.
 const shortSurahsPlan: ReadingPlan = {
     id: "short-surahs-60",
-    name: "60 short Surahs (Juz 30 + 29)",
+    name: "60 short Surahs (Ar-Rahman to An-Nas)",
     duration_days: 60,
-    blurb: "Day-by-day through the last two Juz — perfect for families with children.",
+    blurb: "One surah a day from Ar-Rahman to An-Nas, the last 60 surahs (Juz 27 to 30). Good for families with children.",
     emoji: "✨",
     days: Array.from({ length: 60 }, (_, i) => {
         // Starts from Surah 55 (Ar-Rahman) through 114
@@ -119,21 +121,22 @@ const juzAmmaBeginnerPlan: ReadingPlan = {
     ],
 };
 
-// Half-Quran in a week — 7 days of 4 Juz each (intensive)
+// Half-Quran in a week: Juz 1-15 (1:1 to 18:74, Madani mushaf pages 1-301) in 7 parts of 41-45 pages.
+// Split points come from Quran.com page numbers, moved to a surah start where one was within two pages.
 const sevenDayHalfPlan: ReadingPlan = {
     id: "7-day-half",
     name: "First half in 7 days",
     duration_days: 7,
-    blurb: "For retreats or i'tikaf — 15 Juz across 7 days, roughly two Juz plus per day.",
+    blurb: "For retreats or i'tikaf: Juz 1 to 15 (up to Al-Kahf 18:74) across 7 days, about 43 pages a day.",
     emoji: "🏔️",
     days: [
-        { kind: "range", from: "1:1", to: "2:141", label: "Day 1: Fatiha + first 141 of al-Baqarah" },
-        { kind: "range", from: "2:142", to: "2:252", label: "Day 2: Baqarah 142-252" },
-        { kind: "range", from: "2:253", to: "3:92", label: "Day 3: End of Baqarah + first half of Al Imran" },
-        { kind: "range", from: "3:93", to: "4:87", label: "Day 4: Al Imran + first of An-Nisa" },
-        { kind: "range", from: "4:88", to: "5:82", label: "Day 5: End of An-Nisa + half of Al-Ma'ida" },
-        { kind: "range", from: "5:83", to: "6:110", label: "Day 6: Ma'ida + half of Al-An'am" },
-        { kind: "range", from: "6:111", to: "7:206", label: "Day 7: End of An'am + Al-A'raf" },
+        { kind: "range", from: "1:1", to: "2:259", label: "Day 1: Al-Fatihah to Al-Baqarah 259" },
+        { kind: "range", from: "2:260", to: "4:51", label: "Day 2: Al-Baqarah 260 to An-Nisa 51" },
+        { kind: "range", from: "4:52", to: "5:120", label: "Day 3: An-Nisa 52 to the end of Al-Ma'idah" },
+        { kind: "range", from: "6:1", to: "7:170", label: "Day 4: Al-An'am to Al-A'raf 170" },
+        { kind: "range", from: "7:171", to: "10:61", label: "Day 5: Al-A'raf 171 to Yunus 61" },
+        { kind: "range", from: "10:62", to: "14:24", label: "Day 6: Yunus 62 to Ibrahim 24" },
+        { kind: "range", from: "14:25", to: "18:74", label: "Day 7: Ibrahim 25 to Al-Kahf 74 (end of Juz 15)" },
     ],
 };
 

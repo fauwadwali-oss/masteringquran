@@ -138,7 +138,10 @@ describe("checkQuranQuotes", () => {
         const text = "الحمد لله رب العالمين (Quran 1:3)";
         const r = await checkQuranQuotes(text, fakeLookup());
         expect(r.text).toBe(text);
-        expect(statuses(r.quotes)).toEqual(["arabic:unverified", "reference:verified"]);
+        // The Arabic is genuine (1:2), so it stays; the citation is what gets flagged.
+        expect(statuses(r.quotes)).toEqual(["arabic:verified", "reference:unverified"]);
+        expect(r.quotes[0].reference).toBe("1:2");
+        expect(r.quotes[1].note).toMatch(/is Quran 1:2, not 1:3/);
     });
 
     it("keeps ى/ي apart, so a changed letter is not verified", async () => {
@@ -175,7 +178,9 @@ describe("checkQuranQuotes", () => {
         const text = "الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم (Al-Fatihah 1:4)";
         const r = await checkQuranQuotes(text, fakeLookup());
         expect(r.text).toBe(text);
-        expect(r.quotes[0]).toMatchObject({ kind: "arabic", status: "unverified" });
+        expect(r.quotes[0]).toMatchObject({ kind: "arabic", status: "verified", reference: "2:255" });
+        expect(r.quotes[1]).toMatchObject({ kind: "reference", status: "unverified", text: "Al-Fatihah 1:4" });
+        expect(r.quotes[1].note).toMatch(/is Quran 2:255, not 1:4/);
     });
 
     it("marks references that do not exist", async () => {
@@ -235,7 +240,7 @@ describe("QuoteStream", () => {
         await stream.flush();
         expect(stream.quotes.map((q) => [q.status, q.reference])).toEqual([
             ["verified", "1:3"],
-            ["unverified", "1:3"],
+            ["unverified", "2:255"],
             ["verified", "112:2"],
             ["verified", "1:2"],
         ]);

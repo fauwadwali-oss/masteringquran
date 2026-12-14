@@ -12,7 +12,7 @@ const TAJWEED_COLORS: Record<string, string> = {
     // Ghunnah + idgham
     ghunnah: "text-cyan-600 dark:text-cyan-400",
     idgham_ghunnah: "text-cyan-700 dark:text-cyan-300",
-    idgham_no_ghunnah: "text-blue-600 dark:text-blue-400",
+    idgham_wo_ghunnah: "text-blue-600 dark:text-blue-400",
     idgham_shafawi: "text-blue-700 dark:text-blue-300",
     idgham_mutajanisayn: "text-indigo-700 dark:text-indigo-400",
     idgham_mutaqaribayn: "text-indigo-700 dark:text-indigo-400",
@@ -40,8 +40,10 @@ const RULE_LABELS: Record<string, string> = {
     madda_normal: "Madd Tabīʿi",
     ghunnah: "Ghunnah",
     idgham_ghunnah: "Idgham w/ Ghunnah",
-    idgham_no_ghunnah: "Idgham w/o Ghunnah",
+    idgham_wo_ghunnah: "Idgham w/o Ghunnah",
     idgham_shafawi: "Idgham Shafawi",
+    idgham_mutajanisayn: "Idgham Mutajanisayn",
+    idgham_mutaqaribayn: "Idgham Mutaqaribayn",
     iqlab: "Iqlab",
     ikhafa: "Ikhfa",
     ikhafa_shafawi: "Ikhfa Shafawi",
@@ -51,31 +53,66 @@ const RULE_LABELS: Record<string, string> = {
     laam_shamsiyah: "Lām Shamsiyyah",
 };
 
-interface Token {
+// Quran.com spells this rule idgham_wo_ghunnah; older code and data used idgham_no_ghunnah.
+const RULE_ALIASES: Record<string, string> = { idgham_no_ghunnah: "idgham_wo_ghunnah" };
+
+export function ruleKey(raw: string): string {
+    const k = raw.replace(/["']/g, "").trim().split(/\s+/)[0] ?? "";
+    return RULE_ALIASES[k] ?? k;
+}
+
+export interface Token {
     type: "plain" | "tajweed" | "end";
     text: string;
     rule?: string;
 }
 
-function tokenize(input: string): Token[] {
+const TAG = /<\s*(\/?)\s*([a-zA-Z]+)([^>]*)>/g;
+
+/**
+ * Walks the markup with a stack, because Quran.com nests rules (2:190 has a silent alif inside a
+ * madd: <tajweed class=madda_obligatory>ُوٓ<tajweed class=slnt>اْ</tajweed>‌ۚ</tajweed>). Text takes the
+ * innermost rule. Tags are never emitted as text; unknown tags are dropped and a stray "<" or ">" too.
+ */
+export function tokenize(input: string): Token[] {
     if (!input) return [];
     const tokens: Token[] = [];
-    // Match either a <tajweed class=...>...</tajweed> OR a <span class=end>N<span/> or </span> wrapper
-    const regex = /<tajweed class=([^>]+)>([\s\S]*?)<\/tajweed>|<span class=end>([\s\S]*?)<\/?span\/?>/g;
-    let lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = regex.exec(input)) !== null) {
-        if (m.index > lastIndex) tokens.push({ type: "plain", text: input.slice(lastIndex, m.index) });
-        if (m[1] !== undefined && m[2] !== undefined) {
-            // Tajweed rule span
-            tokens.push({ type: "tajweed", text: m[2], rule: m[1].replace(/["']/g, "").trim() });
-        } else if (m[3] !== undefined) {
-            // Verse-end number glyph
-            tokens.push({ type: "end", text: m[3] });
+    const rules: string[] = [];
+    let endDepth = 0; // inside <span class=end>
+    const spans: ("end" | "other")[] = [];
+    const push = (raw: string) => {
+        const text = raw.replace(/[<>]/g, "");
+        if (!text) return;
+        const type: Token["type"] = endDepth > 0 ? "end" : rules.length ? "tajweed" : "plain";
+        const rule = type === "tajweed" ? rules[rules.length - 1] : undefined;
+        const last = tokens[tokens.length - 1];
+        if (last && last.type === type && last.rule === rule) last.text += text;
+        else tokens.push(rule ? { type, text, rule } : { type, text });
+    };
+    let pos = 0;
+    TAG.lastIndex = 0;
+    for (let m = TAG.exec(input); m; m = TAG.exec(input)) {
+        push(input.slice(pos, m.index));
+        pos = m.index + m[0].length;
+        const closing = m[1] === "/";
+        const name = m[2].toLowerCase();
+        const selfClosing = /\/\s*$/.test(m[3]);
+        const cls = /class\s*=\s*["']?([^"'\s>/]+)/.exec(m[3])?.[1] ?? "";
+        if (name === "tajweed") {
+            if (closing) rules.pop();
+            else if (!selfClosing) rules.push(ruleKey(cls));
+        } else if (name === "span") {
+            // Quran.com has also sent the verse-end span closed as "<span/>".
+            if (closing || selfClosing) {
+                if (spans.pop() === "end") endDepth--;
+            } else {
+                const isEnd = cls === "end";
+                spans.push(isEnd ? "end" : "other");
+                if (isEnd) endDepth++;
+            }
         }
-        lastIndex = m.index + m[0].length;
     }
-    if (lastIndex < input.length) tokens.push({ type: "plain", text: input.slice(lastIndex) });
+    push(input.slice(pos));
     return tokens;
 }
 
@@ -116,6 +153,7 @@ export function TajweedLegend() {
         "madda_normal",
         "ghunnah",
         "idgham_ghunnah",
+        "idgham_wo_ghunnah",
         "iqlab",
         "ikhafa",
         "qalaqah",

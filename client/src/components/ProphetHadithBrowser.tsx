@@ -41,37 +41,80 @@ async function loadCollection(slug: "bukhari" | "muslim"): Promise<CollectionDat
     }
 }
 
-// Case-insensitive whole-word-ish match. We use simple substring matching because
-// the JSON payload doesn't tokenize — but wrap the hits with HTML-safe highlighting.
-function matchesAnyTerm(text: string, terms: string[]): boolean {
-    if (!text) return false;
-    const lo = text.toLowerCase();
-    return terms.some((t) => lo.includes(t.toLowerCase()));
+// Whole-word matching, because plain substrings attach unrelated hadiths: "Hud" is inside "Khudri" and
+// "Hudaibiya", "Lut" inside "solution". Single names match case-sensitively (they are capitalised in the
+// English text); phrases like "Son of Mary" ignore case. No lookbehind: older iPhones cannot parse it.
+const NAME_CHAR = "A-Za-z\u00C0-\u024F";
+const APOSTROPHE = "['’`ʿ]";
+
+function termPattern(term: string): RegExp {
+    const body = escapeRegExp(term).replace(/'/g, APOSTROPHE);
+    return new RegExp(`(^|[^${NAME_CHAR}])(${body})(?![${NAME_CHAR}])`, term.includes(" ") ? "gi" : "g");
 }
 
-function isNarratorOnly(text: string, exclusions: string[], searchTerms: string[]): boolean {
-    if (!exclusions.length) return false;
-    const hits = exclusions.filter((ex) => text.includes(ex));
-    if (!hits.length) return false;
-    // If the text contains an exclusion phrase but no search term OUTSIDE that phrase,
-    // it's narrator-only noise. Rough heuristic: strip out exclusion phrases and see
-    // if any search term still matches in the remainder.
-    let remainder = text;
-    for (const ex of hits) {
-        remainder = remainder.split(ex).join("");
+// A name used for a narrator or another person, not the prophet: "Abu Salih", "Narrated Isma`il",
+// "Ayyub bin ...", "on the authority of Yunus".
+const NARRATOR_BEFORE = /(?:\b(?:Abu|Abi|Umm|Ibn|bin|Narrated|narrated by|related by|reported by|transmitted by|authority of|sub[- ]?narrator)|\bb\.)\s*:?\s*$/i;
+const NARRATOR_AFTER = /^[\s,(]*(?:bin\b|ibn\b|b\.|reported\b|narrated\b|(?:a|the|one of the)?\s*sub[- ]?narrators?\b|\(?one of the narrators\b)/i;
+
+// Known false matches for one prophet. Under Jesus, "Messiah" also names the False Messiah (Ad-Dajjal).
+const FALSE_MATCHES: Record<string, { before?: RegExp; after?: RegExp }[]> = {
+    isa: [
+        { before: /\b(?:false|imposter|impostor|lying)[\s-]*$/i },
+        { after: /^[\s,(-]*(?:(?:A[dl]|the)[-\s]*)?Dajjal/i },
+        { before: /\bDajjal[\s,)-]*(?:the\s*)?$/i },
+    ],
+};
+
+export interface TermMatch {
+    start: number;
+    end: number;
+}
+
+/** Where the text really mentions the prophet, after narrator names and known false matches are left out. */
+export function findTermMatches(text: string, terms: string[], prophetId = "", exclusions: string[] = []): TermMatch[] {
+    if (!text || !terms.length) return [];
+    // Narrator phrases such as "Abu Musa" are blanked out (same length, so positions still line up).
+    let haystack = text;
+    for (const ex of exclusions) if (ex) haystack = haystack.split(ex).join(" ".repeat(ex.length));
+    const falseMatches = FALSE_MATCHES[prophetId] ?? [];
+    const out: TermMatch[] = [];
+    for (const term of terms) {
+        const re = termPattern(term);
+        for (let m = re.exec(haystack); m; m = re.exec(haystack)) {
+            const start = m.index + m[1].length;
+            const end = start + m[2].length;
+            const before = haystack.slice(Math.max(0, start - 40), start);
+            const after = haystack.slice(end, end + 40);
+            if (NARRATOR_BEFORE.test(before) || NARRATOR_AFTER.test(after)) continue;
+            if (falseMatches.some((f) => (f.before ? f.before.test(before) : true) && (f.after ? f.after.test(after) : true))) continue;
+            out.push({ start, end });
+        }
     }
-    return !matchesAnyTerm(remainder, searchTerms);
+    // Longer matches first when two terms overlap ("Son of Mary" and "Mary"), then in text order.
+    out.sort((a, b) => a.start - b.start || b.end - a.end);
+    return out.filter((r, i) => i === 0 || r.start >= out[i - 1].end);
 }
 
-function highlightTerms(text: string, terms: string[]): ReactNode {
-    if (!terms.length) return text;
-    // Longer phrases first so they win over their parts.
-    const alternatives = [...terms].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|");
-    return text.split(new RegExp(`(${alternatives})`, "gi")).map((part, i) =>
-        i % 2 ? (
-            <mark key={i} className="bg-emerald-200/80 dark:bg-emerald-800/60 text-emerald-900 dark:text-emerald-200 rounded px-0.5">{part}</mark>
-        ) : part,
-    );
+export function mentionsProphet(text: string, terms: string[], prophetId = "", exclusions: string[] = []): boolean {
+    return findTermMatches(text, terms, prophetId, exclusions).length > 0;
+}
+
+function highlightTerms(text: string, terms: string[], prophetId: string, exclusions: string[]): ReactNode {
+    const hits = findTermMatches(text, terms, prophetId, exclusions);
+    if (!hits.length) return text;
+    const parts: ReactNode[] = [];
+    let pos = 0;
+    hits.forEach((h, i) => {
+        if (h.start < pos) return;
+        parts.push(text.slice(pos, h.start));
+        parts.push(
+            <mark key={i} className="bg-emerald-200/80 dark:bg-emerald-800/60 text-emerald-900 dark:text-emerald-200 rounded px-0.5">{text.slice(h.start, h.end)}</mark>,
+        );
+        pos = h.end;
+    });
+    parts.push(text.slice(pos));
+    return parts;
 }
 
 function escapeRegExp(s: string): string {
@@ -141,15 +184,14 @@ export default function ProphetHadithBrowser({
         const push = (data: CollectionData | null, slug: "bukhari" | "muslim") => {
             if (!data) return;
             for (const h of data.hadiths) {
-                if (!matchesAnyTerm(h.text, searchTerms)) continue;
-                if (isNarratorOnly(h.text, narratorExclusions, searchTerms)) continue;
+                if (!mentionsProphet(h.text, searchTerms, prophetId, narratorExclusions)) continue;
                 out.push({ collection: slug, h });
             }
         };
         if (collection === "bukhari" || collection === "both") push(bukhariData, "bukhari");
         if (collection === "muslim" || collection === "both") push(muslimData, "muslim");
         return out;
-    }, [collection, bukhariData, muslimData, searchTerms, narratorExclusions, isMuhammadCase]);
+    }, [collection, bukhariData, muslimData, searchTerms, narratorExclusions, isMuhammadCase, prophetId]);
 
     // After all hooks, we can early-return for the Muhammad case.
     if (isMuhammadCase) {
@@ -236,6 +278,8 @@ export default function ProphetHadithBrowser({
                                     collection={c}
                                     hadith={h}
                                     searchTerms={searchTerms}
+                                    prophetId={prophetId}
+                                    exclusions={narratorExclusions}
                                 />
                             ))}
                         </div>
@@ -273,10 +317,14 @@ function HadithCard({
     collection,
     hadith,
     searchTerms,
+    prophetId,
+    exclusions,
 }: {
     collection: "bukhari" | "muslim";
     hadith: Hadith;
     searchTerms: string[];
+    prophetId: string;
+    exclusions: string[];
 }) {
     const collectionName = collection === "bukhari" ? "Sahih al-Bukhari" : "Sahih Muslim";
     const sunnahUrl = sunnahLink(hadith, collection);
@@ -306,7 +354,7 @@ function HadithCard({
                     </a>}
                 </div>
             </div>
-            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{highlightTerms(hadith.text, searchTerms)}</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{highlightTerms(hadith.text, searchTerms, prophetId, exclusions)}</p>
         </div>
     );
 }
