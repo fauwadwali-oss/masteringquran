@@ -11,7 +11,7 @@ export default function Privacy() {
         <h1 className="text-4xl md:text-5xl font-bold text-slate-900 dark:text-white mb-4" style={{ fontFamily: "'Playfair Display', serif" }}>
           Privacy Policy
         </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mb-12">Effective date: November 24, 2026</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-12">Effective date: December 14, 2026</p>
 
         <div className="space-y-8 text-slate-700 dark:text-slate-300 leading-relaxed">
           <section>
@@ -25,8 +25,8 @@ export default function Privacy() {
           <section>
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Information we collect</h2>
             <ul className="list-disc list-inside space-y-2">
-              <li><strong>Account information.</strong> If you sign in, we store your email address, Supabase user ID, and (if you choose one) a securely hashed password so bookmarks, notes, memorization progress, playlists, and daily reminder settings can sync across your devices. Reading-plan progress, bookmark collections, and the zakat form draft stay on your device.</li>
-              <li><strong>Content you save.</strong> We store the bookmarks, notes, learning progress, memorization status, zakat records, and reminder preferences you choose to save.</li>
+              <li><strong>Account information.</strong> If you sign in, we store your email address, Supabase user ID, and (if you choose one) a securely hashed password so bookmarks, notes, memorization progress, reading-plan progress, playlists, and daily reminder settings can sync across your devices. Bookmark collections and the zakat form draft stay on your device.</li>
+              <li><strong>Content you save.</strong> We store the bookmarks, notes, learning progress, memorization status, reading-plan progress (the plan you started and the days you marked done), playlists, zakat records, and reminder preferences you choose to save. When you read in the Quran reader while signed in, we also store which days you read, a count of how much you opened that day, and the last verse you opened, to show your reading streak.</li>
               <li><strong>Optional location.</strong> Prayer times and Qibla can use your device location when you grant permission. They are calculated on your device; we do not receive your coordinates.</li>
               <li><strong>Optional calendar and photos.</strong> If you choose to add prayer times, the iPhone app adds them to your calendar and reads nothing from it on iOS 17 and later. If you save a verse picture, it is added to your photos. Both stay on your device and in your own accounts.</li>
               <li><strong>Messages and support.</strong> If you email us or submit a form, we receive your email address and the contents of your message.</li>
