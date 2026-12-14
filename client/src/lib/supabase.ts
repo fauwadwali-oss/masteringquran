@@ -2,7 +2,8 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured } from "./supabase-config";
 
 // Single Supabase client for Mastering Quran.
-// Shared with nusratwaliventures (same project, different tables prefixed mq_).
+// The project is used only by Mastering Quran (nusratwaliventures.com signs in elsewhere).
+// Tables are prefixed mq_.
 // Future iOS/Android/React Native apps should use the same URL + anon key + RLS.
 
 if (!SUPABASE_ANON_KEY) {

@@ -14,7 +14,7 @@ A free Quran reader with word-by-word translation, 10 English tafsirs, authentic
 
 - React 18 + Vite + TypeScript + Tailwind CSS 4 + shadcn/ui
 - Cloudflare Pages (hosting) + Pages Functions (AI endpoint)
-- Supabase (auth + bookmarks, shared with nusratwaliventures.com)
+- Supabase (auth + synced study data; used only by Mastering Quran)
 - Quran.com API v4 (verses, translations, word data, audio)
 - jsDelivr-served mirror of tafsir + hadith data
 - Anthropic Claude Haiku 4.5 for the AI assistant
@@ -32,7 +32,7 @@ npm run build       # production build to dist/public
 Cloudflare Pages auto-deploys on push to `main`. Required env vars on the Pages project:
 
 - `ANTHROPIC_API_KEY` — key scoped to a capped workspace
-- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — shared with nusratwaliventures.com
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — the Mastering Quran Supabase project
 - `VITE_APP_TITLE` — "Mastering Quran"
 - `VITE_ANALYTICS_ENDPOINT`, `VITE_ANALYTICS_WEBSITE_ID` — Umami
 - `VITE_GA_MEASUREMENT_ID` — Google Analytics web stream measurement ID (`G-...`), stored as a GitHub Actions secret for production builds
