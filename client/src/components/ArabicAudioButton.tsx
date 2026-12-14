@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Volume2, VolumeX, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { arabicSpeech } from "@/lib/arabic-speech";
 import { isAndroidApp } from "@/lib/share-file";
+import { claimAudioFocus, onAudioFocusLost } from "@/lib/audio-focus";
 import { cn } from "@/lib/utils";
 
 // Audio source priority:
@@ -18,6 +19,14 @@ interface Props {
     className?: string;
     rate?: number;              // SpeechSynthesis rate (default 0.7, slower for learning)
     label?: string;             // aria-label; defaults to "Play pronunciation"
+}
+
+/**
+ * Chromium reports `cancel()` (our own stop, or another word starting) as an
+ * "interrupted" or "canceled" error. Those are normal stops, not failures.
+ */
+export function isNormalSpeechStop(error: string | undefined): boolean {
+    return error === "interrupted" || error === "canceled";
 }
 
 let cachedArabicVoice: SpeechSynthesisVoice | null | undefined = undefined;
@@ -60,6 +69,7 @@ export default function ArabicAudioButton({
 
     const spoken = useRef(0);
     const speaking = useRef(false);
+    const focusOwner = `pronunciation-${useId()}`;
 
     useEffect(() => {
         return () => {
@@ -73,6 +83,25 @@ export default function ArabicAudioButton({
             }
         };
     }, []);
+
+    // Stop this word when the reciter player or another word starts.
+    useEffect(() => onAudioFocusLost(focusOwner, () => {
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current = null;
+        }
+        // Only cancel speech this button started, or we would cut off the new word.
+        if (utteranceRef.current && typeof window !== "undefined" && "speechSynthesis" in window) {
+            utteranceRef.current = null;
+            window.speechSynthesis.cancel();
+        }
+        if (speaking.current) {
+            spoken.current++;
+            speaking.current = false;
+            void arabicSpeech.stop().catch(() => undefined);
+        }
+        setPlaying(false);
+    }), [focusOwner]);
 
     const stopAll = () => {
         if (audioRef.current) {
@@ -98,6 +127,7 @@ export default function ArabicAudioButton({
         }
         setErr(false);
         setPlaying(true);
+        claimAudioFocus(focusOwner);
 
         // Try external URL first
         if (audioUrl) {
@@ -105,10 +135,12 @@ export default function ArabicAudioButton({
                 const a = new Audio(audioUrl);
                 audioRef.current = a;
                 a.onended = () => {
+                    if (audioRef.current !== a) return;
                     setPlaying(false);
                     audioRef.current = null;
                 };
                 a.onerror = () => {
+                    if (audioRef.current !== a) return;
                     setPlaying(false);
                     audioRef.current = null;
                     // Fall back to SpeechSynthesis
@@ -152,13 +184,16 @@ export default function ArabicAudioButton({
         const voice = findArabicVoice();
         if (voice) utt.voice = voice;
         utt.onend = () => {
+            if (utteranceRef.current !== utt) return;
             setPlaying(false);
             utteranceRef.current = null;
         };
-        utt.onerror = () => {
-            setErr(true);
-            setPlaying(false);
+        utt.onerror = (e: SpeechSynthesisErrorEvent) => {
+            // A stale utterance (stopped, or replaced by another word) has nothing to report.
+            if (utteranceRef.current !== utt) return;
             utteranceRef.current = null;
+            setPlaying(false);
+            if (!isNormalSpeechStop(e?.error)) setErr(true);
         };
         utteranceRef.current = utt;
         window.speechSynthesis.cancel();
@@ -180,15 +215,14 @@ export default function ArabicAudioButton({
                 e.stopPropagation();
                 play();
             }}
-            disabled={err}
             aria-label={label}
-            title={err ? "Audio unavailable on this device" : playing ? "Stop" : label}
+            title={err ? "Audio could not be played. Tap to try again." : playing ? "Stop" : label}
             className={cn(
                 "inline-flex items-center justify-center rounded-full transition-all",
                 playing
                     ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-400/40"
                     : err
-                    ? "bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
+                    ? "bg-slate-100 dark:bg-slate-800 text-slate-400"
                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-400",
                 sizeClass,
                 className,

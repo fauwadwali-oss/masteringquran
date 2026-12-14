@@ -31,10 +31,18 @@ const GOLD_NISAB_G = 85;
 const SILVER_NISAB_G = 595;
 const ZAKAT_RATE = 0.025; // 2.5%
 
-// Default starting prices (USD/gram), user can update via "Refresh prices"
-// (calls a free public API) or type their own.
-const DEFAULT_GOLD_PRICE_USD = 85;   // ~typical spring 2026 level
+// Rough starting prices (USD/gram) so the form isn't empty. They are an
+// estimate from spring 2026, not today's price, and the page says so. The user
+// can update them via "Refresh live prices" (calls a free public API) or type
+// their own. A calculation can't be saved until the prices are confirmed.
+const DEFAULT_GOLD_PRICE_USD = 85;
 const DEFAULT_SILVER_PRICE_USD = 1.05;
+const DEFAULT_PRICE_LABEL = "spring 2026";
+// Metal prices move every day; past this age the page asks for fresh ones.
+const PRICE_STALE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Where the metal prices in the form came from. */
+type PriceKind = "estimate" | "live" | "manual";
 
 interface FormState {
     cash: string;
@@ -49,14 +57,34 @@ interface FormState {
     silver_price: string;
     nisab_basis: "gold" | "silver";
     currency: string;
+    /** Saved with the draft so an old price is never mistaken for today's. */
+    gold_price_kind: PriceKind;
+    silver_price_kind: PriceKind;
+    /** ISO time each price was fetched or typed; null for the built-in estimate or unknown. */
+    gold_price_date: string | null;
+    silver_price_date: string | null;
 }
+
+type Metal = "gold" | "silver";
 
 const STORAGE_KEY = "mq_zakat_form_v1";
 
 function loadForm(): FormState {
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return { ...defaultForm(), ...JSON.parse(raw) };
+        if (raw) {
+            const saved = JSON.parse(raw) as Partial<FormState>;
+            const form = { ...defaultForm(), ...saved };
+            // Drafts saved before prices were dated: treat the default values as the
+            // estimate they are, and anything else as a typed price of unknown date.
+            if (!saved.gold_price_kind || !saved.silver_price_kind) {
+                form.gold_price_kind = form.gold_price === String(DEFAULT_GOLD_PRICE_USD) ? "estimate" : "manual";
+                form.silver_price_kind = form.silver_price === String(DEFAULT_SILVER_PRICE_USD) ? "estimate" : "manual";
+                form.gold_price_date = null;
+                form.silver_price_date = null;
+            }
+            return form;
+        }
     } catch { /* ignore */ }
     return defaultForm();
 }
@@ -75,13 +103,36 @@ function defaultForm(): FormState {
         silver_price: String(DEFAULT_SILVER_PRICE_USD),
         nisab_basis: "silver",
         currency: "USD",
+        gold_price_kind: "estimate",
+        silver_price_kind: "estimate",
+        gold_price_date: null,
+        silver_price_date: null,
     };
 }
 
+/** Amounts and prices can't be negative; a negative entry counts as 0. */
 function num(s: string): number {
     const v = parseFloat(s);
-    return isFinite(v) ? v : 0;
+    return isFinite(v) ? Math.max(0, v) : 0;
 }
+
+function isNegative(s: string): boolean {
+    const v = parseFloat(s);
+    return isFinite(v) && v < 0;
+}
+
+const AMOUNT_LABELS: Array<[keyof FormState, string]> = [
+    ["gold_price", "gold price"],
+    ["silver_price", "silver price"],
+    ["cash", "cash on hand"],
+    ["bank", "bank balance"],
+    ["gold_grams", "gold"],
+    ["silver_grams", "silver"],
+    ["investments", "investments"],
+    ["business_inventory", "business inventory"],
+    ["receivables", "receivables"],
+    ["liabilities", "liabilities"],
+];
 
 /** A currency code is half-typed while someone edits it, and Intl throws on one. */
 function money(n: number, currency: string): string {
@@ -96,7 +147,6 @@ export default function Zakat() {
     const { user } = useAuth();
     const [form, setForm] = useState<FormState>(loadForm);
     const [priceRefreshing, setPriceRefreshing] = useState(false);
-    const [priceSource, setPriceSource] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [records, setRecords] = useState<ZakatRecord[]>([]);
     const [loadingRecords, setLoadingRecords] = useState(false);
@@ -170,7 +220,6 @@ export default function Zakat() {
             return;
         }
         setPriceRefreshing(true);
-        setPriceSource(null);
         try {
             // metals.dev has a free public endpoint, no key required, returns XAU/XAG in USD/oz
             // Convert to USD/gram (1 troy ounce = 31.1034768 grams)
@@ -184,8 +233,11 @@ export default function Zakat() {
                         ...f,
                         gold_price: gold.toFixed(2),
                         silver_price: silver.toFixed(3),
+                        gold_price_kind: "live",
+                        silver_price_kind: "live",
+                        gold_price_date: new Date().toISOString(),
+                        silver_price_date: new Date().toISOString(),
                     }));
-                    setPriceSource(`metals.dev · ${new Date().toLocaleString()}`);
                     return;
                 }
             }
@@ -231,6 +283,37 @@ export default function Zakat() {
 
     const fmt = (n: number) => money(n, form.currency);
 
+    const setPrice = (metal: Metal, v: string) =>
+        setForm((f) => ({
+            ...f,
+            [`${metal}_price`]: v,
+            [`${metal}_price_kind`]: "manual",
+            [`${metal}_price_date`]: new Date().toISOString(),
+        }));
+
+    const negativeFields = AMOUNT_LABELS.filter(([k]) => isNegative(form[k] as string)).map(([, label]) => label);
+
+    // Only the prices the result depends on matter: the nisab metal and any metal held.
+    const usedMetals = (["gold", "silver"] as Metal[]).filter(
+        (m) => form.nisab_basis === m || num(m === "gold" ? form.gold_grams : form.silver_grams) > 0,
+    );
+    const priceOf = (m: Metal) => (m === "gold" ? form.gold_price : form.silver_price);
+    const kindOf = (m: Metal) => (m === "gold" ? form.gold_price_kind : form.silver_price_kind);
+    const dateOf = (m: Metal) => (m === "gold" ? form.gold_price_date : form.silver_price_date);
+    const dateText = (m: Metal) => {
+        const d = dateOf(m);
+        return d ? new Date(d).toLocaleDateString() : null;
+    };
+    const isStale = (m: Metal) => {
+        const d = dateOf(m);
+        const age = d ? Date.now() - new Date(d).getTime() : NaN;
+        return !isFinite(age) || age > PRICE_STALE_MS;
+    };
+    const estimateMetals = usedMetals.filter((m) => kindOf(m) === "estimate" && priceOf(m));
+    const staleMetals = usedMetals.filter((m) => kindOf(m) !== "estimate" && priceOf(m) && isStale(m));
+    const pricesUnconfirmed = estimateMetals.length > 0;
+    const listMetals = (ms: Metal[]) => ms.join(" and ");
+
     return (
         <div className="min-h-screen bg-gradient-to-b from-emerald-50/40 to-white dark:from-slate-950 dark:to-slate-900 py-10 px-4">
             <SEO
@@ -268,8 +351,16 @@ export default function Zakat() {
                                 value={form.currency}
                                 onChange={(v) => {
                                     // Prices belong to a currency: keeping them would give a wrong nisab.
-                                    setPriceSource(null);
-                                    setForm((f) => ({ ...f, currency: v.toUpperCase().slice(0, 3), gold_price: "", silver_price: "" }));
+                                    setForm((f) => ({
+                                        ...f,
+                                        currency: v.toUpperCase().slice(0, 3),
+                                        gold_price: "",
+                                        silver_price: "",
+                                        gold_price_kind: "manual",
+                                        silver_price_kind: "manual",
+                                        gold_price_date: null,
+                                        silver_price_date: null,
+                                    }));
                                 }}
                                 placeholder="USD"
                             />
@@ -277,17 +368,36 @@ export default function Zakat() {
                                 label={`Gold price (${form.currency}/gram)`}
                                 value={form.gold_price}
                                 type="number"
-                                onChange={(v) => setForm((f) => ({ ...f, gold_price: v }))}
+                                onChange={(v) => setPrice("gold", v)}
                             />
                             <Field
                                 label={`Silver price (${form.currency}/gram)`}
                                 value={form.silver_price}
                                 type="number"
-                                onChange={(v) => setForm((f) => ({ ...f, silver_price: v }))}
+                                onChange={(v) => setPrice("silver", v)}
                             />
                         </div>
-                        {priceSource && (
-                            <p className="text-[11px] text-slate-500">Source: {priceSource}</p>
+                        {pricesUnconfirmed && (
+                            <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+                                The {listMetals(estimateMetals)} {estimateMetals.length > 1 ? "prices are rough estimates" : "price is a rough estimate"} from {DEFAULT_PRICE_LABEL} (US dollars), not today's.
+                                Refresh live prices or type today's price before you rely on the result.
+                            </p>
+                        )}
+                        {staleMetals.length > 0 && (
+                            <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+                                {staleMetals
+                                    .map((m) => (dateText(m) ? `The ${m} price is from ${dateText(m)}, more than a week ago.` : `The ${m} price was saved earlier and its date is unknown.`))
+                                    .join(" ")}{" "}
+                                Refresh it or type today's price.
+                            </p>
+                        )}
+                        {usedMetals.some((m) => kindOf(m) !== "estimate" && priceOf(m) && !isStale(m)) && (
+                            <p className="text-[11px] text-slate-500">
+                                {usedMetals
+                                    .filter((m) => kindOf(m) !== "estimate" && priceOf(m) && !isStale(m))
+                                    .map((m) => `${m === "gold" ? "Gold" : "Silver"}: ${kindOf(m) === "live" ? "metals.dev" : "entered by you"}, ${dateText(m)}`)
+                                    .join(" · ")}
+                            </p>
                         )}
                         <div className="flex items-center gap-3 pt-2">
                             <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -339,6 +449,11 @@ export default function Zakat() {
                                 highlight={snapshot.meets_nisab}
                             />
                         </div>
+                        {negativeFields.length > 0 && (
+                            <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+                                Amounts can't be negative, so these count as 0: {negativeFields.join(", ")}.
+                            </p>
+                        )}
                         {snapshot.nisab_threshold <= 0 && (
                             <p role="status" className="text-sm text-amber-700 dark:text-amber-300 pt-2">
                                 Enter today's {form.nisab_basis} price in {form.currency || "your currency"} to work out the nisab.
@@ -352,7 +467,7 @@ export default function Zakat() {
                         )}
 
                         <div className="flex gap-2 flex-wrap pt-2">
-                            <Button onClick={onSave} disabled={saving || !user || snapshot.nisab_threshold <= 0}>
+                            <Button onClick={onSave} disabled={saving || !user || snapshot.nisab_threshold <= 0 || pricesUnconfirmed || negativeFields.length > 0}>
                                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                                 {user ? "Save this calculation" : "Sign in to save"}
                             </Button>
@@ -360,6 +475,11 @@ export default function Zakat() {
                                 Reset form
                             </Button>
                         </div>
+                        {user && pricesUnconfirmed && snapshot.nisab_threshold > 0 && (
+                            <p className="text-xs text-slate-500">
+                                Refresh or enter today's metal prices to save this calculation.
+                            </p>
+                        )}
                         {!user && (
                             <p className="text-xs text-slate-500">
                                 Not signed in? Your form stays in this browser via localStorage, return anytime.
@@ -445,6 +565,7 @@ function Field({
             <Input
                 value={value}
                 type={type}
+                min={type === "number" ? 0 : undefined}
                 inputMode={type === "number" ? "decimal" : undefined}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder ?? "0"}

@@ -76,8 +76,8 @@
 }
 
 :root {
-  --primary: 158 72% 30%;
-  --primary-foreground: 0 0% 100%;
+  --primary: hsl(158 72% 30%);
+  --primary-foreground: hsl(0 0% 100%);
   --sidebar-primary: var(--color-emerald-700);
   --sidebar-primary-foreground: var(--color-emerald-50);
   --chart-1: var(--color-emerald-300);
@@ -86,23 +86,24 @@
   --chart-4: var(--color-amber-500);
   --chart-5: var(--color-indigo-500);
   --radius: 0.65rem;
-  --background: 156 42% 98%;
-  --foreground: 218 36% 15%;
-  --card: 0 0% 100%;
-  --card-foreground: 218 36% 15%;
+  --background: hsl(156 42% 98%);
+  --foreground: hsl(218 36% 15%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(218 36% 15%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(218 36% 15%);
-  --secondary: 156 38% 94%;
-  --secondary-foreground: 218 36% 15%;
-  --muted: 156 30% 95%;
-  --muted-foreground: 215 16% 42%;
-  --accent: 158 72% 30%;
-  --accent-foreground: 0 0% 100%;
+  --secondary: hsl(156 38% 94%);
+  --secondary-foreground: hsl(218 36% 15%);
+  --muted: hsl(156 30% 95%);
+  --muted-foreground: hsl(215 16% 42%);
+  /* shadcn uses accent for hover and highlighted menu items: keep it a light tint, not the brand green. */
+  --accent: hsl(156 38% 92%);
+  --accent-foreground: hsl(158 72% 22%);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: 158 24% 88%;
-  --input: 158 24% 88%;
-  --ring: 158 72% 30%;
+  --border: hsl(158 24% 88%);
+  --input: hsl(158 24% 88%);
+  --ring: hsl(158 72% 30%);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.235 0.015 65);
   --sidebar-accent: oklch(0.967 0.001 286.375);

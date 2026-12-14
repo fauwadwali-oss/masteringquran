@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { getNote, upsertNote, deleteNote } from "@/lib/queries/notes";
-import { getEntry, setStatus, removeEntry, MemorizationStatus } from "@/lib/queries/memorization";
+import { getEntry, setStatus, removeEntry, MemorizationStatus, type MemorizationEntry } from "@/lib/queries/memorization";
 import LoginModal from "@/components/LoginModal";
 
 interface Props {
@@ -27,6 +27,7 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
     const [note, setNote] = useState("");
     const [noteId, setNoteId] = useState<string | null>(null);
     const [status, setStatusState] = useState<MemorizationStatus | "none">("none");
+    const [entry, setEntry] = useState<MemorizationEntry | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
@@ -42,7 +43,10 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
                 setNote(n.body);
                 setNoteId(n.id);
             }
-            if (m) setStatusState(m.status);
+            if (m) {
+                setStatusState(m.status);
+                setEntry(m);
+            }
             setLoading(false);
         }).catch(() => {
             // Closing avoids saving an empty note over one that could not be read.
@@ -60,9 +64,15 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
         setSaveStatus("idle");
         try {
             if (note.trim()) {
-                await upsertNote(user.id, verseKey, note.trim());
+                const saved = await upsertNote(user.id, verseKey, note.trim());
+                // Remember the note even if it was created in this session, so clearing it deletes it.
+                setNoteId(saved?.id ?? noteId ?? verseKey);
             } else if (noteId) {
                 await deleteNote(user.id, verseKey);
+                setNoteId(null);
+            } else {
+                // Nothing was saved and nothing to delete: don't claim a save happened.
+                return;
             }
             setSaveStatus("saved");
             setTimeout(() => setSaveStatus("idle"), 2000);
@@ -79,8 +89,13 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
             return;
         }
         try {
-            if (s === "none") await removeEntry(user.id, verseKey);
-            else await setStatus(user.id, surah, ayah, s);
+            if (s === "none") {
+                await removeEntry(user.id, verseKey);
+                setEntry(null);
+            } else {
+                // Passing the current entry lets a repeat "Memorized" after a review lengthen the gap.
+                setEntry(await setStatus(user.id, surah, ayah, s, undefined, entry));
+            }
             setStatusState(s);
         } catch {
             toast.error("That could not be saved. Please try again.");
@@ -158,7 +173,7 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
                                     })}
                                 </div>
                                 <p className="text-xs text-slate-400">
-                                    Marking as "Memorized" schedules it for spaced-repetition review.
+                                    Marking as "Memorized" schedules a review in 14 days. When a review is due, tap "Memorized" again to push the next one out to 30, then 90 days.
                                 </p>
                             </div>
                         </div>
