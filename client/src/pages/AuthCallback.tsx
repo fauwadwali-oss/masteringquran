@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { consumeAuthReturn } from "@/lib/auth-return";
-import { initialAuthUrlError, RESET_PASSWORD_PATH, useAuth } from "@/contexts/AuthContext";
+import { initialAuthUrlError, linkErrorMessage, RESET_PASSWORD_PATH, useAuth } from "@/contexts/AuthContext";
 import { trackAuth } from "@/lib/auth-analytics";
 
 export default function AuthCallback() {
@@ -23,9 +23,7 @@ export default function AuthCallback() {
         } else {
             const code = initialAuthUrlError();
             trackAuth("auth_callback_error", { source: "web_callback", error_code: code ?? "no_session" });
-            toast.error(code === "otp_expired"
-                ? "This email link has expired or was already used. Please request a new one."
-                : "We could not sign you in with that link. Please try again.");
+            toast.error(linkErrorMessage(code));
             navigate(code === "otp_expired" ? "/?auth_error=expired" : "/?auth_error=1", { replace: true });
         }
     }, [loading, user, recoveryPending, navigate]);

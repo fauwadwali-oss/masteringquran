@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- Link: the apps (redirect masteringquran://auth/callback) get the PKCE ConfirmationURL, which comes back with a
+     one-time ?code= only that phone can redeem. The website gets ?token_hash=...&type=..., redeemed with verifyOtp,
+     so the link also works when opened in another browser or device. See AuthContext.tsx. -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Welcome! Confirm your email</title></head>
 <body style="margin:0;padding:0;background:#f6f3ec;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0;">One tap to activate your free account.</span>
@@ -13,7 +16,7 @@
 <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#334155;">Assalamu alaikum. Thank you for creating a free Mastering Quran account.</p>
 <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#334155;">Tap the button below to confirm <strong>{{ .Email }}</strong>. You'll be signed in right away, and your bookmarks, notes and memorization progress will sync across the website and the apps.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="border-radius:10px;background:#059669;">
-<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Confirm my email</a>
+<a href="{{ if eq .RedirectTo "masteringquran://auth/callback" }}{{ .ConfirmationURL }}{{ else if .RedirectTo }}{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email{{ else }}{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=email{{ end }}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:10px;">Confirm my email</a>
 </td></tr></table>
 <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#64748b;">This link works once and expires in 1 hour. If you're using the iPhone or Android app, open this email on the same phone.</p>
 <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#64748b;">Didn't sign up? You can ignore this email and no account will be activated.</p>

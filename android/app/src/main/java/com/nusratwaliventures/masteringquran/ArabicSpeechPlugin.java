@@ -106,6 +106,8 @@ public class ArabicSpeechPlugin extends Plugin {
 
     @Override
     protected synchronized void handleOnDestroy() {
+        // Settle a speak() still waiting, so its promise never hangs (sending is safe even if the page is gone).
+        finish("destroyed");
         if (tts != null) tts.shutdown();
         tts = null;
         ready = false;
