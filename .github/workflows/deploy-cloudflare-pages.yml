@@ -7,6 +7,8 @@ name: Build and deploy
 # Needs repository secrets:
 #   CLOUDFLARE_API_TOKEN     Cloudflare API token with "Cloudflare Pages: Edit"
 #   VITE_GA_MEASUREMENT_ID   GA4 measurement ID baked into the bundle
+#   VITE_VAPID_PUBLIC_KEY    Web push public key for /daily; must pair with the
+#                            daily-delivery worker's VAPID_PRIVATE_KEY
 
 on:
   push:
@@ -55,10 +57,14 @@ jobs:
       - name: Build
         env:
           VITE_GA_MEASUREMENT_ID: ${{ secrets.VITE_GA_MEASUREMENT_ID }}
+          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
         run: |
           if [ -z "$VITE_GA_MEASUREMENT_ID" ]; then
             echo "::error::VITE_GA_MEASUREMENT_ID secret is empty; refusing to ship a build without analytics."
             exit 1
+          fi
+          if [ -z "$VITE_VAPID_PUBLIC_KEY" ]; then
+            echo "::warning::VITE_VAPID_PUBLIC_KEY secret is empty; push reminders on /daily will be off in this build."
           fi
           npm run build
 
