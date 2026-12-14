@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Search, BookOpen, ArrowLeft, ExternalLink } from "lucide-react";
+import { Search, BookOpen, ArrowLeft, ExternalLink, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import SEO from "@/components/SEO";
 import PageHero from "@/components/PageHero";
 import { DUAS, DUA_CATEGORIES, searchDuas, type Dua, type DuaCategory } from "@/lib/islamic-data";
+
+const duaCount = (n: number) => `${n} ${n === 1 ? "dua" : "duas"}`;
 
 // Dua categories that have a matching adhkar routine with a counter.
 const ROUTINE_FOR_CATEGORY: Record<string, string> = { "morning-evening": "morning", sleep: "sleep", prayer: "salah" };
@@ -114,7 +116,7 @@ export default function Duas() {
                             title={selected ? selected.name : "Duas & Supplications"}
                             description={
                                 selected
-                                    ? `${counts.get(selected.id) ?? 0} duas, each quoted from its source.`
+                                    ? `${duaCount(counts.get(selected.id) ?? 0)}, each quoted from its source.`
                                     : `${DUAS.length} supplications quoted exactly from the Quran and the hadith collections, each with its reference.`
                             }
                             icon={BookOpen}
@@ -142,7 +144,7 @@ export default function Duas() {
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
                             <Input
-                                placeholder={selected ? "Search these duas…" : "Search all duas, e.g. sleep, travel, forgiveness…"}
+                                placeholder={selected ? "Search these duas…" : "Search duas: sleep, travel…"}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 className="pl-10 h-11 bg-white dark:bg-slate-800 rounded-xl"
@@ -168,7 +170,7 @@ export default function Duas() {
                                 </div>
                             </>
                         ) : (
-                            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                 {DUA_CATEGORIES.map((c) => (
                                     <Card
                                         key={c.id}
@@ -176,17 +178,18 @@ export default function Duas() {
                                         tabIndex={0}
                                         onClick={() => setSelected(c)}
                                         onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setSelected(c)}
-                                        className="cursor-pointer group border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-400 dark:hover:border-teal-500 transition-all hover:shadow-lg hover:-translate-y-0.5"
+                                        className="cursor-pointer group gap-0 py-0 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-400 dark:hover:border-teal-500 transition-all hover:shadow-lg hover:-translate-y-0.5"
                                     >
-                                        <CardHeader>
-                                            <div className="flex items-start justify-between">
-                                                <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/40 flex items-center justify-center">
-                                                    <BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />
-                                                </div>
-                                                <span className="text-xs text-slate-400">{counts.get(c.id) ?? 0} duas</span>
+                                        <div className="flex items-center gap-3 p-4">
+                                            <div className="w-10 h-10 shrink-0 rounded-xl bg-teal-100 dark:bg-teal-900/40 flex items-center justify-center">
+                                                <BookOpen className="h-5 w-5 text-teal-600 dark:text-teal-400" />
                                             </div>
-                                            <CardTitle className="text-lg font-semibold mt-2">{c.name}</CardTitle>
-                                        </CardHeader>
+                                            <div className="min-w-0 flex-1">
+                                                <h2 className="font-semibold leading-snug text-slate-900 dark:text-white">{c.name}</h2>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400">{duaCount(counts.get(c.id) ?? 0)}</p>
+                                            </div>
+                                            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-teal-600" aria-hidden />
+                                        </div>
                                     </Card>
                                 ))}
                             </div>

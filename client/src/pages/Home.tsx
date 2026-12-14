@@ -58,11 +58,7 @@ export default function Home() {
             </section>
             <div className="mx-auto max-w-6xl px-5"><ReadingPaceWidget /></div>
             <TodayStrip />
-            <section className="mx-auto max-w-6xl px-6 pt-10">
-                <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Explore the study tools</h2>
-                <p className="mt-2 text-slate-600 dark:text-slate-300">Find a companion for reading, learning, or daily practice.</p>
-            </section>
-            <section className="py-8 px-6 bg-gradient-to-b from-white via-amber-50/20 to-white dark:from-slate-950 dark:via-slate-900/50 dark:to-slate-950 border-t border-slate-100 dark:border-slate-800">
+            <section className="py-10 px-6 bg-gradient-to-b from-white via-amber-50/20 to-white dark:from-slate-950 dark:via-slate-900/50 dark:to-slate-950 border-t border-slate-100 dark:border-slate-800">
                 <div className="max-w-6xl mx-auto">
                     <SectionHeader pill="Daily companions" title="For every part of the day" icon={Heart} accent="amber" />
                     <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -157,7 +153,7 @@ function SectionHeader({
         indigo: "text-indigo-600 dark:text-indigo-400",
     };
     return (
-        <div className="mb-12 space-y-3 text-center">
+        <div className="mb-8 space-y-3 text-center">
             <div className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 ${accentMap[accent]}`}>
                 <Icon className={`h-4 w-4 ${iconColor[accent]}`} />
                 <span className="text-sm font-medium">{pill}</span>

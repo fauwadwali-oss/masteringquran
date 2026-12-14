@@ -126,9 +126,9 @@ export default function Hadith() {
                     description="Browse ten English hadith collections including Sahih al-Bukhari, Sahih Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Muwatta Malik, and Forty Hadith compilations."
                     canonicalPath="/hadith"
                 />
-                <section className="py-16 px-6">
+                <section className="py-10 px-4 md:py-16 md:px-6">
                     <div className="max-w-6xl mx-auto">
-                        <div className="text-center mb-12 space-y-4">
+                        <div className="text-center mb-8 md:mb-12 space-y-4">
                             <div className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-full border border-emerald-200 dark:border-emerald-800">
                                 <Library className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                                 <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Hadith with gradings</span>
@@ -141,7 +141,7 @@ export default function Hadith() {
                             </p>
                         </div>
 
-                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-5">
                             {COLLECTIONS.map((c) => (
                                 <Card
                                     key={c.slug}
@@ -149,23 +149,26 @@ export default function Hadith() {
                                     tabIndex={0}
                                     onClick={() => setSelected(c)}
                                     onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setSelected(c)}
-                                    className="cursor-pointer group relative overflow-hidden border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-500 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 bg-white dark:bg-slate-900"
+                                    className="cursor-pointer group relative gap-0 py-0 overflow-hidden border-2 border-slate-200 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-500 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 bg-white dark:bg-slate-900"
                                 >
-                                    <CardHeader>
-                                        <div className="flex items-start justify-between">
-                                            <div className="w-12 h-12 bg-gradient-to-br from-emerald-100 to-emerald-50 dark:from-emerald-900/50 dark:to-emerald-900/30 rounded-xl flex items-center justify-center">
+                                    <CardHeader className="p-4 md:p-6">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="hidden w-12 h-12 bg-gradient-to-br from-emerald-100 to-emerald-50 dark:from-emerald-900/50 dark:to-emerald-900/30 rounded-xl items-center justify-center md:flex">
                                                 <BookOpen className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
                                             </div>
-                                            <Badge variant="secondary" className="text-xs">{c.count.toLocaleString()} hadith</Badge>
+                                            <CardTitle className="text-lg font-bold text-slate-900 dark:text-white md:hidden">
+                                                {c.name}
+                                            </CardTitle>
+                                            <Badge variant="secondary" className="shrink-0 text-xs">{c.count.toLocaleString()} hadith</Badge>
                                         </div>
-                                        <CardTitle className="text-xl font-bold text-slate-900 dark:text-white mt-3">
+                                        <CardTitle className="hidden text-xl font-bold text-slate-900 dark:text-white mt-3 md:block">
                                             {c.name}
                                         </CardTitle>
-                                        <p className="font-amiri text-lg text-emerald-700 dark:text-emerald-400" dir="rtl">
+                                        <p className="font-amiri text-xl leading-snug text-emerald-700 dark:text-emerald-400" dir="rtl" lang="ar">
                                             {c.arabic}
                                         </p>
                                     </CardHeader>
-                                    <CardContent>
+                                    <CardContent className="hidden px-4 pb-4 md:block md:px-6 md:pb-6">
                                         <CardDescription className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                                             {c.description}
                                         </CardDescription>
