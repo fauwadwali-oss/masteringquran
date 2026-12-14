@@ -241,6 +241,22 @@ const CITATION_NEXT = /^[\s*_"'”»)\]]*[(\[]?\s*(?:Qur['’]?an|Q\b|Surah|Sura
 // ...or straight before it on a lead-in, e.g. "Allah says (Quran 55:1): ٱلرَّحْمَٰنُ".
 const CITATION_BEFORE = /\d{1,3}\s*:\s*\d{1,3}(?:\s*[-–]\s*\d{1,3})?\s*[)\]]?\s*:?[\s*_"'“«]*$/;
 
+// Hadith collections and wording. Bare "Muslim" is too common in English, so it needs a number or bracket.
+const HADITH_MARKER =
+    /\b(?:hadiths?|ahadith|narrat\w*|reported by|Bukh[aā]r[iī]|Sahih\s+Muslim|Muslim\s*(?:\d|[)\]])|Tirmi[dz]h?[iī]|Ab[iu]\s+Daw[uo]{1,2}d|Nas[aā]['’`]?[iī]|Ibn\s+M[aā]jah|Musnad|Muwatt?a|Riy[aā]d|Sunan|Hadith\s+Qudsi)\b/i;
+// A lead-in that introduces the Prophet's ﷺ words or a supplication rather than a verse.
+const HADITH_LEAD_IN =
+    /(?:\b(?:Prophet|Messenger)\b[^.\n]{0,60}\b(?:said|says|used to say|would say|taught|supplicated|prayed)\b|\bdu['’`]?a['’`]?s?\b|\bdua\b|\bsupplicat\w*|\bdhikr\b|\badhkar\b|\binvocation\b)/i;
+
+/** Does the text right around this Arabic present it as a hadith or du'a? */
+function looksLikeHadithOrDua(text: string, p: Passage): boolean {
+    // The lead-in is the clause before the Arabic, back to the previous sentence or paragraph end.
+    const before = text.slice(Math.max(0, p.start - 160), p.start);
+    const leadIn = before.slice(Math.max(before.lastIndexOf("\n"), before.search(/[.!?](?=[^.!?]*$)/) + 1, 0));
+    const trailing = text.slice(p.end, p.end + 60).split("\n")[0];
+    return HADITH_LEAD_IN.test(leadIn) || HADITH_MARKER.test(leadIn) || HADITH_MARKER.test(trailing);
+}
+
 export function findArabicPassages(text: string): Passage[] {
     const out: Passage[] = [];
     ARABIC_RUN.lastIndex = 0;
@@ -395,13 +411,17 @@ export async function checkQuranQuotes(
     if (!refs.length && !passages.length) return { text, quotes: [], refs };
 
     // Each passage is checked against the nearest citation after it, else before it, else the previous block's.
+    // Arabic that reads as a hadith or du'a (a hadith citation or a "the Prophet ﷺ said" lead-in) only takes
+    // a Quran citation written right next to it, so a later Quran reference is not pinned on it.
     const cited = new Map<Passage, Reference | undefined>();
     passages.forEach((p, i) => {
         const next = passages[i + 1]?.start ?? Infinity;
         const prevEnd = passages[i - 1]?.end ?? -Infinity;
-        const after = refs.find((r) => r.start >= p.end && r.start < next);
-        const before = [...refs].reverse().find((r) => r.end <= p.start && r.end > prevEnd);
-        cited.set(p, after ?? before ?? contextRefs[contextRefs.length - 1]);
+        const after = refs.find((r) => r.start >= p.end && r.start < next && !HADITH_MARKER.test(text.slice(p.end, r.start)));
+        const before = [...refs].reverse().find((r) => r.end <= p.start && r.end > prevEnd && !HADITH_MARKER.test(text.slice(r.end, p.start)));
+        const adjacent = (after && after.start - p.end <= 24 && CITATION_NEXT.test(text.slice(p.end, p.end + 24))) || (before && p.start - before.end <= 24);
+        if (!adjacent && looksLikeHadithOrDua(text, p)) cited.set(p, undefined);
+        else cited.set(p, after ?? before ?? contextRefs[contextRefs.length - 1]);
     });
 
     let verses = new Map<string, VerseText>();
@@ -440,7 +460,7 @@ export async function checkQuranQuotes(
             continue;
         }
 
-        let found: { exact?: Match; near?: Match; ambiguous: boolean };
+        let found: { exact?: Match; near?: Match; ambiguous: boolean; places: string[] };
         try {
             found = await searchElsewhere(p.words, lookup);
         } catch {
@@ -449,27 +469,57 @@ export async function checkQuranQuotes(
         }
 
         if (found.exact && !ref) {
-            add({ kind: "arabic", status: "verified", text: p.text, reference: matchRef(found.exact) });
+            const actual = matchRef(found.exact);
+            add(
+                found.ambiguous
+                    ? { kind: "arabic", status: "verified", text: p.text, reference: actual, note: `These words occur in more than one place in the Quran (for example ${found.places.slice(0, 3).join(", ")}).` }
+                    : { kind: "arabic", status: "verified", text: p.text, reference: actual },
+            );
             continue;
         }
-        const actual = found.exact && matchRef(found.exact);
-        // Never move a citation out of the surah it names: "Al-Baqarah 112:1" would be worse than flagging it.
-        const sameNamedSurah = !ref?.namedSurah || (actual && Number(actual.split(":")[0]) === ref.namedSurah);
-        if (actual && ref && actual !== refLabel(ref) && sameNamedSurah && !found.ambiguous && p.words.length >= MIN_WORDS_TO_MOVE_REFERENCE) {
-            if (refInBlock && refInBlock.numStart !== undefined && refInBlock.numEnd !== undefined) {
-                replacements.push({ start: refInBlock.numStart, end: refInBlock.numEnd, text: actual });
-                refStatus.set(refInBlock, {
+        if (found.exact && ref) {
+            // The Arabic is genuine Quran text, just not at the place cited. Never rewrite it into the cited
+            // verse; move the citation only when the passage is long, unambiguous and stays in a named surah.
+            const actual = matchRef(found.exact);
+            // Never move a citation out of the surah it names: "Al-Baqarah 112:1" would be worse than flagging it.
+            const sameNamedSurah = !ref.namedSurah || Number(actual.split(":")[0]) === ref.namedSurah;
+            const where = found.ambiguous ? `more than one place in the Quran (for example ${found.places.slice(0, 3).join(", ")})` : `Quran ${actual}`;
+            const canMove = sameNamedSurah && !found.ambiguous && p.words.length >= MIN_WORDS_TO_MOVE_REFERENCE;
+            const span = refInBlock && refInBlock.numStart !== undefined && refInBlock.numEnd !== undefined ? refInBlock : undefined;
+            const earlier = span && refStatus.get(span);
+            if (canMove && span && !earlier) {
+                replacements.push({ start: span.numStart!, end: span.numEnd!, text: actual });
+                refStatus.set(span, {
                     kind: "reference",
                     status: "corrected",
-                    text: text.slice(refInBlock.start, refInBlock.numStart) + actual + text.slice(refInBlock.numEnd, refInBlock.end),
-                    original: text.slice(refInBlock.numStart, refInBlock.numEnd),
+                    text: text.slice(span.start, span.numStart) + actual + text.slice(span.numEnd, span.end),
+                    original: text.slice(span.numStart, span.numEnd),
                     reference: actual,
-                    note: `Reference corrected from ${refLabel(refInBlock)} to ${actual} to match the Arabic quoted.`,
+                    note: `Reference corrected from ${refLabel(span)} to ${actual} to match the Arabic quoted.`,
                 });
                 add({ kind: "arabic", status: "verified", text: p.text, reference: actual });
-            } else {
-                add({ kind: "arabic", status: "verified", text: p.text, reference: actual, note: `This passage is Quran ${actual}${ref ? `, not ${refLabel(ref)}` : ""}.` });
+                continue;
             }
+            if (earlier?.status === "corrected" && earlier.reference !== actual) {
+                // Two passages pull the same citation two ways: undo the move and flag it instead.
+                const i = replacements.findIndex((r) => r.start === span!.numStart && r.end === span!.numEnd);
+                if (i !== -1) replacements.splice(i, 1);
+                refStatus.set(span!, { kind: "reference", status: "unverified", text: text.slice(span!.start, span!.end), reference: refLabel(span!), note: `Could not verify: the Arabic passages next to this reference match different verses (${earlier.reference} and ${actual}).` });
+            } else if (refInBlock && !earlier) {
+                refStatus.set(refInBlock, {
+                    kind: "reference",
+                    status: "unverified",
+                    text: text.slice(refInBlock.start, refInBlock.end),
+                    reference: refLabel(refInBlock),
+                    note: `Could not verify: the Arabic quoted with this reference is ${where}, not ${refLabel(refInBlock)}.`,
+                });
+            }
+            const alreadyMoved = earlier?.status === "corrected" && earlier.reference === actual;
+            if (alreadyMoved) add({ kind: "arabic", status: "verified", text: p.text, reference: actual });
+            // A citation in this block carries the flag. One from an earlier lead-in line was already
+            // released as "verified", so the Arabic carries it instead (its text is still left alone).
+            else if (refInBlock) add({ kind: "arabic", status: "verified", text: p.text, reference: actual, note: `This passage is ${where}, not ${refLabel(ref)}.` });
+            else add({ kind: "arabic", status: "unverified", text: p.text, reference: actual, note: `Could not verify the citation: this Arabic is ${where}, not ${refLabel(ref)}.` });
             continue;
         }
         if (citedMatch && isNear(p.words, citedMatch)) {
@@ -509,9 +559,9 @@ export async function checkQuranQuotes(
 }
 
 /** Looks the passage up by text, then confirms each hit (with its neighbours, for quotes that run over a verse end). */
-async function searchElsewhere(words: string[], lookup: QuranLookup): Promise<{ exact?: Match; near?: Match; ambiguous: boolean }> {
+async function searchElsewhere(words: string[], lookup: QuranLookup): Promise<{ exact?: Match; near?: Match; ambiguous: boolean; places: string[] }> {
     const hits = (await lookup.search(words.slice(0, 10).join(" "))).slice(0, 5);
-    if (!hits.length) return { ambiguous: false };
+    if (!hits.length) return { ambiguous: false, places: [] };
     const windows = hits.map((k) => {
         const [s, a] = k.split(":").map(Number);
         return rangeKeys(s, a - 1, a + 1);
@@ -526,7 +576,7 @@ async function searchElsewhere(words: string[], lookup: QuranLookup): Promise<{ 
         else if (isNear(words, m) && (!near || m.distance < near.distance)) near = m;
     }
     const first = exact.values().next().value as Match | undefined;
-    return { exact: first, near, ambiguous: exact.size > 1 };
+    return { exact: first, near, ambiguous: exact.size > 1, places: [...exact.keys()] };
 }
 
 // ─────────────────────────────── Streaming gate ───────────────────────────────

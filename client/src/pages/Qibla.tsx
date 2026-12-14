@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Compass, MapPin, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,6 +19,29 @@ function distanceKm(lat: number, lon: number) {
     return 2 * 6371 * Math.asin(Math.sqrt(a));
 }
 
+/**
+ * How far the screen is turned from the device's natural (portrait) position,
+ * in degrees counterclockwise. 0 when unknown.
+ */
+function screenAngle(): number {
+    if (typeof window === "undefined") return 0;
+    const a = window.screen?.orientation?.angle;
+    if (typeof a === "number") return a;
+    // Older iOS Safari only has the deprecated window.orientation (90, -90, 0 or 180).
+    const legacy = (window as unknown as { orientation?: number }).orientation;
+    return typeof legacy === "number" ? legacy : 0;
+}
+
+/**
+ * Turns the device's heading (where its top edge points) into the heading of the
+ * top of the screen. When the screen is rotated counterclockwise by `angle`
+ * (landscape), the top of the screen points `angle` degrees clockwise of the
+ * device's top edge. This is the same as subtracting the angle from `alpha`.
+ */
+export function screenHeading(deviceHeading: number, angle: number): number {
+    return (((deviceHeading + angle) % 360) + 360) % 360;
+}
+
 type OrientationEventWithCompass = DeviceOrientationEvent & { webkitCompassHeading?: number };
 type OrientationPermission = { requestPermission?: () => Promise<"granted" | "denied"> };
 
@@ -28,6 +51,7 @@ export default function Qibla() {
     const [heading, setHeading] = useState<number | null>(null);
     const [compassOn, setCompassOn] = useState(false);
     const [compassError, setCompassError] = useState<string | null>(null);
+    const gotHeading = useRef(false);
     const compassSupported = typeof window !== "undefined" && "DeviceOrientationEvent" in window && "ontouchstart" in window;
 
     const bearing = place ? qiblaBearing(place.latitude, place.longitude) : null;
@@ -40,19 +64,22 @@ export default function Qibla() {
         if (!compassOn) return;
         const onOrient = (e: Event) => {
             const ev = e as OrientationEventWithCompass;
-            if (typeof ev.webkitCompassHeading === "number") setHeading(ev.webkitCompassHeading);
-            else if (ev.absolute && typeof ev.alpha === "number") setHeading(360 - ev.alpha);
+            // Both readings are for the device's top edge, measured from magnetic north.
+            let device: number | null = null;
+            if (typeof ev.webkitCompassHeading === "number") device = ev.webkitCompassHeading;
+            else if (ev.absolute && typeof ev.alpha === "number") device = 360 - ev.alpha;
+            if (device === null) return;
+            gotHeading.current = true;
+            setHeading(screenHeading(device, screenAngle()));
         };
+        gotHeading.current = false;
         window.addEventListener("deviceorientationabsolute", onOrient);
         window.addEventListener("deviceorientation", onOrient);
         const timeout = setTimeout(() => {
-            setHeading((h) => {
-                if (h === null) {
-                    setCompassError("This device did not report a compass heading.");
-                    setCompassOn(false);
-                }
-                return h;
-            });
+            if (!gotHeading.current) {
+                setCompassError("This device did not report a compass heading.");
+                setCompassOn(false);
+            }
         }, 3000);
         return () => {
             clearTimeout(timeout);
@@ -178,9 +205,14 @@ export default function Qibla() {
                                                     <Compass className="mr-2 h-4 w-4" /> Use my phone's compass
                                                 </Button>
                                             ) : (
-                                                <p className="text-sm font-medium text-purple-700 dark:text-purple-300">
-                                                    Compass on. Turn until the arrow points straight up.
-                                                </p>
+                                                <>
+                                                    <p className="text-sm font-medium text-purple-700 dark:text-purple-300">
+                                                        Compass on. Turn until the arrow points straight up.
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                                        The phone's compass measures from magnetic north, not true north, so the live arrow can be off by the magnetic declination where you are. Check it against the bearing above.
+                                                    </p>
+                                                </>
                                             )}
                                             {compassError && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{compassError}</p>}
                                         </div>

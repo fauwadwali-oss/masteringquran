@@ -1,22 +1,29 @@
 # Mastering Quran — Daily Delivery Worker
 
 Cloudflare Worker that runs **every hour** and sends the daily verse to
-every active email / push subscriber whose chosen hour matches their local
-timezone.
+every active email / push subscriber whose chosen hour has come in their local
+timezone and who hasn't had today's verse yet.
 
 ## How it works
 
 1. Cron trigger fires at `5 * * * *` (every hour at :05 past).
-2. Worker picks today's verse from a curated 366-slot pool (`VERSE_POOL`),
-   indexed by day-of-year — so everyone sees the same verse on the same day.
+2. Worker picks today's verse from a curated pool (`VERSE_POOL`), indexed by
+   UTC day number modulo the pool size, so everyone gets the same verse on the
+   same UTC day. Quran.com is tried 3 times; if it is still down, nobody is
+   marked sent and the next hourly run tries again.
 3. Fetches Arabic + English from [Quran.com API v4](https://api.quran.com) (translation 131 = Mustafa Khattab).
-4. Reads `mq_email_subscriptions` & `mq_push_subscriptions` via the Supabase
-   **service role** key, filters to rows whose `delivery_hour` matches the
-   current hour in the subscriber's timezone AND who haven't been sent today.
+4. Reads the rows that are due via `mq_due_email_subscriptions()` and
+   `mq_due_push_subscriptions()` (migration 009) with the Supabase **service
+   role** key: `delivery_hour` has come today in the subscriber's timezone AND
+   nothing was sent today. A failed send is retried by the next run the same
+   local day (catch-up). Without migration 009 it falls back to reading every
+   active row.
 5. Delivers:
    - **Email** via Resend (beautiful HTML template with shield logo and deep
      link to the verse in the reader).
-   - **Web Push** via VAPID (encrypted payload per RFC 8291, aes128gcm).
+   - **Web Push** via VAPID (encrypted payload per RFC 8291, aes128gcm), only
+     to known push services (FCM, Mozilla, Apple, WNS). Migration 009 enforces
+     the same allowlist and a limit of 5 devices per user.
 
 ## One-time setup
 
@@ -62,35 +69,21 @@ You get something like:
 }
 ```
 
-- `VAPID_PUBLIC_KEY` → set to the `publicKey` value above.
-- `VAPID_PRIVATE_KEY` → **must be the full JWK JSON** (not the raw
-  base64url). Convert with:
+- `VAPID_PUBLIC_KEY` → the `publicKey` value above.
+- `VAPID_PRIVATE_KEY` → the `privateKey` value above, as is. A JWK JSON string
+  (`{"kty":"EC","crv":"P-256","d":"…","x":"…","y":"…"}`) also works, as long as
+  it belongs to `VAPID_PUBLIC_KEY`.
 
-```bash
-node -e '
-const { createPublicKey, createPrivateKey } = require("crypto");
-// Paste your raw keys below
-const pub = "BCQL...";
-const priv = "uYu...";
-const jwk = {
-  kty: "EC",
-  crv: "P-256",
-  d: priv,
-  x: Buffer.from(pub, "base64url").subarray(1, 33).toString("base64url"),
-  y: Buffer.from(pub, "base64url").subarray(33, 65).toString("base64url"),
-};
-console.log(JSON.stringify(jwk));
-'
-```
-
-Copy that JSON as `VAPID_PRIVATE_KEY`.
+The worker checks once per run that the two keys belong together. If they don't,
+it logs `VAPID key could not be used` and skips push for that run without using
+up anyone's daily send.
 
 Also set `VITE_VAPID_PUBLIC_KEY` in the main Pages build environment so the
 frontend can subscribe users with the same public key.
 
 ### 4. Verify the schema is in place
 
-Run `supabase/migrations/002_phase5_6_schema.sql`, then `006_ai_limit_account_email.sql`, in the Supabase SQL editor.
+Run `supabase/migrations/002_phase5_6_schema.sql`, then `006_ai_limit_account_email.sql`, then `009_daily_delivery_hardening.sql`, in the Supabase SQL editor. Run 009 before deploying this version of the worker.
 
 ## Manual testing
 
@@ -107,14 +100,16 @@ npx wrangler tail
 
 ## Operational notes
 
-- Idempotent: `last_sent_at` is checked against today's date in the
-  subscriber's timezone, so a double-firing cron won't double-deliver.
+- Idempotent: before sending, the worker claims the row by setting
+  `last_sent_at` (compare-and-swap on the old value). A row sent today in the
+  subscriber's timezone is not due again, so a double-firing cron or a catch-up
+  run won't double-deliver. A failed send gives the claim back so a later run
+  retries; emails also carry a per-user, per-day Resend `Idempotency-Key`.
 - Permanent push errors (404 / 410 Gone) automatically flip the subscription
   to `active = false`.
-- Email validation errors don't deactivate the row — we log and move on, so
-  the user can fix the address.
-- Rate limiting: sequential for simplicity. For >5,000 subscribers, batch
-  with `Promise.all()` at a controlled concurrency.
+- Email errors don't deactivate the row. The send is retried on each later
+  hourly run that day, so a bad address can be tried up to ~23 times a day.
+- Sends run 8 at a time.
 
 ## Costs at a glance
 

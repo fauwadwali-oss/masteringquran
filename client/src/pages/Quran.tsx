@@ -4,7 +4,7 @@ import { getSurah } from "@/lib/surah-list";
 import { TRANSLATIONS, TAFSIRS } from "@/lib/study-editions";
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useSearchParams, useParams, useNavigate, Link } from "react-router-dom";
-import { Search, Play, Pause, BookOpen, Loader2, AlertCircle, Bookmark, BookmarkCheck, Volume2, VolumeX, SkipForward, SkipBack, ChevronLeft, ChevronRight, LocateFixed, Star, X, Mic, Moon, Languages, Layers, Copy, Share2, Check, Sparkles } from "lucide-react";
+import { Search, Play, Pause, BookOpen, Loader2, AlertCircle, Bookmark, BookmarkCheck, Volume2, VolumeX, SkipForward, SkipBack, ChevronLeft, ChevronRight, LocateFixed, Star, X, Mic, Languages, Layers, Copy, Share2, Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -753,16 +753,9 @@ export default function Quran() {
                     </svg>
                 </div>
 
-                <div className="relative z-10 px-4 py-4 sm:px-6 md:py-6">
-                    <div className="mx-auto max-w-4xl space-y-3 text-center">
-                        {/* Arabic Badge */}
-                        <div className="hidden md:inline-flex items-center gap-3 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full border border-white/20 shadow-lg">
-                            <Moon className="w-5 h-5 text-emerald-300" />
-                            <span className="text-xl font-amiri">القرآن الكريم</span>
-                            <BookOpen className="w-5 h-5 text-emerald-300" />
-                        </div>
-
-                        <h1 className="text-2xl font-bold tracking-tight text-white md:text-4xl" style={{ fontFamily: "'Playfair Display', serif" }}>
+                <div className="relative z-10 px-4 py-3 sm:px-6 md:py-4">
+                    <div className="mx-auto max-w-4xl space-y-2 text-center">
+                        <h1 className="text-xl font-bold tracking-tight text-white md:text-3xl" style={{ fontFamily: "'Playfair Display', serif" }}>
                             The Holy Quran
                         </h1>
 
@@ -772,7 +765,7 @@ export default function Quran() {
                         </p>
 
                         {/* Search Bar */}
-                        <form onSubmit={handleSearch} className="mx-auto mt-3 max-w-2xl">
+                        <form onSubmit={handleSearch} className="mx-auto mt-2 max-w-2xl">
                             <div className="relative group">
                                 <div className="absolute -inset-1 bg-gradient-to-r from-emerald-400 to-teal-400 rounded-2xl blur opacity-25 group-hover:opacity-40 transition duration-500"></div>
                                 <div className="relative flex gap-2 rounded-2xl border border-white/20 bg-white/10 p-2 shadow-2xl shadow-black/10 backdrop-blur-xl">
@@ -780,7 +773,7 @@ export default function Quran() {
                                         type="text"
                                         aria-label="Search the Quran in English"
                                         placeholder="Search the Quran in English..."
-                                        className="flex-1 bg-transparent border-0 text-white placeholder:text-emerald-200/50 focus-visible:ring-0 focus-visible:ring-offset-0 text-lg"
+                                        className="flex-1 bg-transparent border-0 text-white placeholder:text-emerald-200/50 focus-visible:ring-0 focus-visible:ring-offset-0 text-base md:text-lg"
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                     />
@@ -917,16 +910,16 @@ export default function Quran() {
                 )}
 
                 {/* Controls Section */}
-                <div className="mb-4 rounded-[1.5rem] border border-slate-200/80 bg-white/90 p-4 shadow-xl shadow-slate-900/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:p-6">
+                <div className="mb-3 rounded-[1.5rem] border border-slate-200/80 bg-white/90 px-3 pb-1 pt-3 shadow-xl shadow-slate-900/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 md:px-6 md:pb-3 md:pt-6">
                     {/* View mode selector. This changes the reader controls rather than revealing tab panels. */}
-                    <div role="group" aria-label="Quran navigation mode" className="mx-auto mb-3 grid w-full max-w-2xl grid-cols-3 rounded-xl bg-emerald-50 p-1 dark:bg-emerald-950/30 sm:grid-cols-6">
-                        {(["surah", "juz", "hizb", "rub", "manzil", "page"] as const).map((mode) => (
+                    <div role="group" aria-label="Quran navigation mode" className="mx-auto mb-3 grid w-full max-w-md grid-cols-4 gap-1 rounded-xl bg-emerald-50 p-1 dark:bg-emerald-950/30">
+                        {(["surah", "juz", "page"] as const).map((mode) => (
                             <button
                                 key={mode}
                                 type="button"
                                 aria-pressed={viewMode === mode}
                                 onClick={() => setViewMode(mode)}
-                                className={`rounded-lg px-2 py-1.5 text-[11px] font-medium capitalize transition-all md:text-xs ${
+                                className={`min-h-9 rounded-lg px-2 py-1.5 text-xs font-medium capitalize transition-all ${
                                     viewMode === mode
                                         ? "bg-white text-slate-950 shadow-md dark:bg-slate-800 dark:text-white"
                                         : "text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
@@ -935,6 +928,22 @@ export default function Quran() {
                                 {mode}
                             </button>
                         ))}
+                        {/* Hizb, Rub and Manzil are used less often: keep them one tap away. */}
+                        <select
+                            aria-label="More ways to navigate"
+                            value={viewMode === "hizb" || viewMode === "rub" || viewMode === "manzil" ? viewMode : ""}
+                            onChange={(e) => e.target.value && setViewMode(e.target.value as typeof viewMode)}
+                            className={`min-h-9 cursor-pointer rounded-lg border-0 bg-transparent px-1 text-center text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                                viewMode === "hizb" || viewMode === "rub" || viewMode === "manzil"
+                                    ? "bg-white text-slate-950 shadow-md dark:bg-slate-800 dark:text-white"
+                                    : "text-slate-600 dark:text-slate-400"
+                            }`}
+                        >
+                            <option value="" disabled>More</option>
+                            <option value="hizb">Hizb</option>
+                            <option value="rub">Rub</option>
+                            <option value="manzil">Manzil</option>
+                        </select>
                     </div>
 
                     {/* Navigation Controls */}
@@ -1094,7 +1103,7 @@ export default function Quran() {
 
                     </div>
                     <details className="group/settings">
-                        <summary className="cursor-pointer min-h-11 py-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">Reading settings</summary>
+                        <summary className="cursor-pointer min-h-11 py-2.5 text-sm font-semibold text-emerald-800 dark:text-emerald-300">Reading settings</summary>
                         <div className="flex flex-wrap gap-2 pt-3">
                         <Button
                             aria-label="Tajweed"
@@ -1254,17 +1263,18 @@ export default function Quran() {
 
                 {/* Surah Info Card */}
                 {viewMode === "surah" && currentSurah && (
-                    <div className="mb-4 text-center animate-in fade-in duration-500">
-                        <div className="inline-block rounded-[1.5rem] border border-emerald-100 bg-white/90 px-4 py-3 shadow-xl shadow-emerald-900/5 dark:border-slate-800 dark:bg-slate-900 md:px-6 md:py-4">
-                            <div className="flex flex-wrap items-center justify-center gap-3">
-                            <h2 className="text-xl md:text-3xl font-bold text-slate-900 dark:text-slate-100 font-serif mb-1">
+                    <div className="mb-4 animate-in fade-in duration-500">
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white/90 px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 md:px-5">
+                            <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-x-3">
+                            <h2 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 font-serif">
                                 {currentSurah.englishName}
                             </h2>
-                            <p className="text-2xl md:text-3xl font-amiri text-emerald-700 dark:text-emerald-400 mb-2">
+                            <p className="text-2xl md:text-3xl font-amiri text-emerald-700 dark:text-emerald-400" dir="rtl" lang="ar">
                                 {currentSurah.name}
                             </p>
                             </div>
-                            <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
                                 <Badge variant="outline" className="px-2 py-1 text-slate-600 border-slate-300">
                                     {currentSurah.englishNameTranslation}
                                 </Badge>
@@ -1275,18 +1285,19 @@ export default function Quran() {
                                     {currentSurah.numberOfAyahs} Verses
                                 </Badge>
                             </div>
-                            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
                             <Button
                                 onClick={toggleFullSurahAudio}
                                 disabled={fullSurahLoading}
-                                className="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-6 py-2 rounded-xl shadow-md"
+                                className="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-4 py-2 rounded-xl shadow-md sm:px-6"
                             >
                                 {fullSurahLoading ? (
                                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading…</>
                                 ) : fullSurahPlaying ? (
                                     <><Pause className="mr-2 h-4 w-4" /> Pause full surah</>
                                 ) : (
-                                    <><Play className="mr-2 h-4 w-4" /> Play whole surah</>
+                                    <><Play className="mr-2 h-4 w-4" /> Play<span className="hidden sm:inline">&nbsp;whole</span>&nbsp;surah</>
                                 )}
                             </Button>
                             <AddToPlaylist surah={currentSurah.number} surahName={currentSurah.englishName} />
@@ -1372,11 +1383,6 @@ export default function Quran() {
                     </div>
                 ) : (
                     <div className="space-y-5">
-                        {/* Chapter info (surah mode only) */}
-                        {viewMode === "surah" && currentSurah && (
-                            <ChapterInfoPanel surahNumber={currentSurah.number} surahName={currentSurah.englishName} />
-                        )}
-
                         {/* Tajweed legend */}
                         {showTajweed && (
                             <div className="p-4 rounded-xl bg-rose-50/60 dark:bg-rose-950/10 border border-rose-100 dark:border-rose-900/30">
@@ -1607,6 +1613,11 @@ export default function Quran() {
                                 </CardContent>
                             </Card>
                         ))}
+
+                        {/* Chapter info sits after the verses so reading starts first (surah mode only) */}
+                        {viewMode === "surah" && currentSurah && (
+                            <ChapterInfoPanel surahNumber={currentSurah.number} surahName={currentSurah.englishName} />
+                        )}
                     </div>
                 )}
             </div>

@@ -25,6 +25,7 @@ export default function LearnArabic() {
 
     const doneCount = LESSONS.filter((l) => completed[l.id]).length;
     const percent = Math.round((doneCount / LESSONS.length) * 100);
+    const nextLesson = LESSONS.find((l) => !completed[l.id]) ?? LESSONS[0];
 
     return (
         <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.12),transparent_34%),linear-gradient(180deg,#ecfdf5_0%,#ffffff_42%,#f8fafc_100%)] px-4 py-10 dark:bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.16),transparent_30%),linear-gradient(180deg,#020617_0%,#0f172a_58%,#020617_100%)]">
@@ -54,9 +55,21 @@ export default function LearnArabic() {
                                 <span className="rounded-full bg-slate-100 px-3 py-1.5 dark:bg-slate-800">Noorani Qaida</span>
                                 <span className="rounded-full bg-slate-100 px-3 py-1.5 dark:bg-slate-800">Quran-first practice</span>
                             </div>
+                            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 pt-2 md:justify-start">
+                                <Link
+                                    to={`/learn-arabic/${nextLesson.slug}`}
+                                    className="inline-flex min-h-12 items-center gap-2 rounded-full bg-emerald-700 px-6 font-semibold text-white shadow-lg shadow-emerald-900/20 hover:bg-emerald-800"
+                                >
+                                    {doneCount > 0 && doneCount < LESSONS.length ? "Continue" : "Start"} Lesson {nextLesson.number}: {nextLesson.title}
+                                    <ChevronRight className="h-4 w-4" />
+                                </Link>
+                                <a href="#lessons" className="min-h-11 py-3 text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
+                                    View all {LESSONS.length} lessons
+                                </a>
+                            </div>
                         </div>
 
-                        <div className="rounded-[1.5rem] border border-emerald-200/70 bg-gradient-to-br from-emerald-900 via-[#0B2545] to-slate-950 p-5 text-white shadow-xl">
+                        <div className="hidden rounded-[1.5rem] border border-emerald-200/70 bg-gradient-to-br from-emerald-900 md:block via-[#0B2545] to-slate-950 p-5 text-white shadow-xl">
                             <div className="flex items-center justify-between border-b border-white/10 pb-4">
                                 <div>
                                     <p className="text-xs uppercase tracking-wider text-emerald-200/80">Lesson preview</p>
@@ -160,7 +173,7 @@ export default function LearnArabic() {
                 </Card>
 
                 {/* Lesson list */}
-                <div className="grid gap-3 md:grid-cols-2">
+                <div id="lessons" className="grid scroll-mt-24 gap-3 md:grid-cols-2">
                     {LESSONS.map((lesson) => {
                         const done = !!completed[lesson.id];
                         // Sequential unlocking: lesson N is unlocked if lesson N-1 is done, or if it's lesson 1
@@ -169,7 +182,8 @@ export default function LearnArabic() {
                             <Link
                                 key={lesson.id}
                                 to={`/learn-arabic/${lesson.slug}`}
-                                className={`block group ${!prevDone && !done ? "opacity-60" : ""}`}
+                                // All lessons are free to browse: only dim later lessons for signed-in learners with progress.
+                                className={`block group ${user && !prevDone && !done ? "opacity-60" : ""}`}
                             >
                                 <Card
                                     className={`border transition-all hover:-translate-y-0.5 ${

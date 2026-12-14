@@ -11,7 +11,7 @@ import { checkHadith, findCitations, type AskSource } from "@/lib/citations";
 
 /** One Quran quote or reference checked by /api/ask against the canonical text. */
 interface QuoteCheck {
-    kind: "arabic" | "reference";
+    kind: "arabic" | "reference" | "hadith";
     status: "verified" | "corrected" | "unverified";
     text: string;
     original?: string;
@@ -481,7 +481,7 @@ function QuoteBadge({ quotes }: { quotes: QuoteCheck[] }) {
                 }`}
             >
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Quran text checked
+                {quotes.some((q) => q.kind === "hadith") ? "Sources checked" : "Quran text checked"}
                 {corrected > 0 && <span className="opacity-80">· {corrected} corrected</span>}
                 {unverified > 0 && <span className="opacity-80">· {unverified} could not be verified</span>}
             </summary>
@@ -495,7 +495,7 @@ function QuoteBadge({ quotes }: { quotes: QuoteCheck[] }) {
                                 <span dir="auto" className="break-words">{q.text}</span>
                                 {q.kind === "arabic" && q.reference && <span className="ml-1.5 text-slate-500">Quran {q.reference}</span>}
                                 <span className="block text-slate-500 dark:text-slate-400">
-                                    {q.note ?? (q.kind === "arabic" ? "Matches the Quran text." : "Reference exists.")}
+                                    {q.note ?? (q.kind === "arabic" ? "Matches the Quran text." : q.kind === "hadith" ? "Hadith reference." : "Reference exists.")}
                                 </span>
                                 {q.original && <span dir="auto" className="block text-slate-400 line-through">{q.original}</span>}
                             </span>

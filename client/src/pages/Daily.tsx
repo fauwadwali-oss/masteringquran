@@ -154,7 +154,7 @@ export default function Daily() {
                             <strong>Privacy:</strong> Your email, timezone, and delivery time are stored in our Supabase project with row-level security, only you can read or change them. We never share your contact info.
                         </p>
                         <p>
-                            <strong>How it works:</strong> A scheduled job runs every hour; if it's your chosen hour in your timezone, we send a verse. You can unsubscribe anytime.
+                            <strong>How it works:</strong> A scheduled job runs every hour and sends one verse a day, at your chosen hour in your timezone. If a send fails, it tries again later the same day. You can unsubscribe anytime.
                         </p>
                     </CardContent>
                 </Card>

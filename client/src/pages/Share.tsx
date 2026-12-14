@@ -163,6 +163,19 @@ async function fetchVerse(verseKey: string): Promise<VerseData> {
     };
 }
 
+interface CustomCard {
+    arabic: string;
+    text: string;
+    source: string;
+}
+
+// Copied from data/duas.json (Quran.com Uthmani text, Saheeh International), the du'a as the site quotes it.
+const DEFAULT_DUA: CustomCard = {
+    arabic: "رَبَّنَآ ءَاتِنَا فِى ٱلدُّنْيَا حَسَنَةً وَفِى ٱلْـَٔاخِرَةِ حَسَنَةً وَقِنَا عَذَابَ ٱلنَّارِ",
+    text: "Our Lord, give us in this world [that which is] good and in the Hereafter [that which is] good and protect us from the punishment of the Fire.",
+    source: "Quran 2:201",
+};
+
 export default function Share() {
     const [params, setParams] = useSearchParams();
     const initialVerse = params.get("verse") || "2:255";
@@ -173,9 +186,14 @@ export default function Share() {
     const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
     const [format, setFormat] = useState<Format>("square");
     const [cardKind, setCardKind] = useState<CardKind>("verse");
-    const [customArabic, setCustomArabic] = useState("رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً");
-    const [customText, setCustomText] = useState("Our Lord, grant us good in this world and good in the Hereafter.");
-    const [customSource, setCustomSource] = useState("Quran 2:201");
+    // Each card kind keeps its own text, so a hadith card never inherits the du'a's Quran Arabic or source.
+    const [custom, setCustom] = useState<Record<"dua" | "hadith", CustomCard>>({ dua: DEFAULT_DUA, hadith: { arabic: "", text: "", source: "" } });
+    const customKind = cardKind === "hadith" ? "hadith" : "dua";
+    const { arabic: customArabic, text: customText, source: customSource } = custom[customKind];
+    const editCustom = (field: keyof CustomCard, value: string) => {
+        setErr(null);
+        setCustom((prev) => ({ ...prev, [customKind]: { ...prev[customKind], [field]: value } }));
+    };
     const [showTranslation, setShowTranslation] = useState(true);
     const [downloading, setDownloading] = useState(false);
     const [copied, setCopied] = useState<"idle" | "image" | "caption">("idle");
@@ -241,11 +259,19 @@ export default function Share() {
 
     const poster = cardKind === "verse" ? verse : {
         verseKey: cardKind === "dua" ? "Dua" : "Hadith",
-        arabic: customArabic,
+        arabic: customArabic.trim(),
         translation: customText,
         surahName: cardKind === "dua" ? "دعاء" : "حديث",
-        surahEnglish: customSource || (cardKind === "dua" ? "Supplication" : "Hadith"),
+        surahEnglish: customSource.trim() || (cardKind === "dua" ? "Supplication" : "Hadith"),
         translator: cardKind === "dua" ? "Supplication card" : "Hadith reminder",
+    };
+
+    // A du'a or hadith card needs its text and where it comes from before it can leave the page.
+    const missingSource = cardKind !== "verse" && (!customText.trim() || !customSource.trim());
+    const blocked = () => {
+        if (!missingSource) return false;
+        setErr(cardKind === "hadith" ? "Add the hadith text and its source (collection and number) before exporting." : "Add the translation and its source before exporting.");
+        return true;
     };
 
     const caption = poster
@@ -255,7 +281,7 @@ export default function Share() {
     const fileName = `mastering-quran-${(poster?.verseKey ?? "card").replace(":", "-")}-${format}.png`;
 
     const onDownload = async () => {
-        if (!poster) return;
+        if (!poster || blocked()) return;
         try {
             setDownloading(true);
             const blob = await generatePng();
@@ -270,6 +296,7 @@ export default function Share() {
     };
 
     const onCopyImage = async () => {
+        if (blocked()) return;
         try {
             setDownloading(true);
             const blob = await generatePng();
@@ -289,7 +316,7 @@ export default function Share() {
     };
 
     const onCopyCaption = async () => {
-        if (!caption) return;
+        if (!caption || blocked()) return;
         try {
             await copyText(caption);
         } catch {
@@ -301,7 +328,7 @@ export default function Share() {
     };
 
     const onShare = async () => {
-        if (!poster) return;
+        if (!poster || blocked()) return;
         try {
             setDownloading(true);
             const blob = await generatePng();
@@ -391,17 +418,18 @@ export default function Share() {
                                         </div>
                                         ) : (
                                             <div className="space-y-3">
-                                                {cardKind === "dua" && (
-                                                    <div>
-                                                        <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Arabic text</label>
-                                                        <textarea value={customArabic} onChange={(e) => setCustomArabic(e.target.value)} rows={3} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-right font-amiri text-xl dark:border-slate-800 dark:bg-slate-950" dir="rtl" />
-                                                    </div>
-                                                )}
+                                                <div>
+                                                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">{cardKind === "dua" ? "Arabic text" : "Arabic text (optional)"}</label>
+                                                    <textarea value={customArabic} onChange={(e) => editCustom("arabic", e.target.value)} rows={3} placeholder={cardKind === "hadith" ? "Paste the Arabic of the hadith, if you have it" : undefined} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-right font-amiri text-xl dark:border-slate-800 dark:bg-slate-950" dir="rtl" />
+                                                </div>
                                                 <div>
                                                     <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">{cardKind === "dua" ? "Translation" : "Hadith text"}</label>
-                                                    <textarea value={customText} onChange={(e) => setCustomText(e.target.value)} rows={3} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950" />
+                                                    <textarea value={customText} onChange={(e) => editCustom("text", e.target.value)} rows={3} placeholder={cardKind === "hadith" ? "The hadith in English, copied from its source" : undefined} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950" />
                                                 </div>
-                                                <Input value={customSource} onChange={(e) => setCustomSource(e.target.value)} placeholder="Source, e.g. Hisn al-Muslim or Sahih Bukhari" className="h-11 rounded-xl" />
+                                                <div>
+                                                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Source (required)</label>
+                                                    <Input value={customSource} onChange={(e) => editCustom("source", e.target.value)} placeholder={cardKind === "hadith" ? "Collection and number, e.g. Sahih Muslim 2699" : "Source, e.g. Quran 2:201 or Hisn al-Muslim"} className="h-11 rounded-xl" />
+                                                </div>
                                             </div>
                                         )}
 
@@ -572,8 +600,14 @@ export default function Share() {
                                 </div>
                             )}
 
+                            {missingSource && (
+                                <p className="mt-3 text-center text-xs text-amber-700 dark:text-amber-300">
+                                    {cardKind === "hadith" ? "Add the hadith text and its source (collection and number) to export this card." : "Add the translation and its source to export this card."}
+                                </p>
+                            )}
+
                             <p className="mt-4 text-center text-[11px] leading-5 text-slate-400">
-                                Translation: Al-Hilali & Khan. Image rendering happens locally in your browser.
+                                {cardKind === "verse" ? "Translation: Al-Hilali & Khan. " : ""}Image rendering happens locally in your browser.
                             </p>
                         </div>
                     </div>

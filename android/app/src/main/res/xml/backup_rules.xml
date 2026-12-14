@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older (Auto Backup). Same rule as data_extraction_rules.xml: the WebView
+     folder, with the Supabase session in localStorage, is not backed up. -->
+<full-backup-content>
+    <exclude domain="root" path="app_webview" />
+</full-backup-content>

@@ -22,10 +22,40 @@ export interface MemorizationEntry {
  */
 const INTERVALS_DAYS = [1, 3, 7, 14, 30, 90];
 
-function nextReview(confidence: number): string {
-    const c = Math.max(0, Math.min(5, Math.round(confidence)));
-    const ms = INTERVALS_DAYS[c] * 24 * 60 * 60 * 1000;
-    return new Date(Date.now() + ms).toISOString();
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A review this close to its due date still counts as on time. */
+const EARLY_REVIEW_GRACE_MS = DAY_MS;
+const MEMORIZED_START = 3; // 14 days
+const MAX_CONFIDENCE = INTERVALS_DAYS.length - 1;
+
+export function intervalDays(confidence: number): number {
+    const c = Math.max(0, Math.min(MAX_CONFIDENCE, Math.round(confidence)));
+    return INTERVALS_DAYS[c];
+}
+
+function nextReview(confidence: number, now: number = Date.now()): string {
+    return new Date(now + intervalDays(confidence) * DAY_MS).toISOString();
+}
+
+/**
+ * The confidence to store when a verse is marked with `status`, given what was
+ * stored before. Marking "Memorized" first schedules a review in 14 days. Marking
+ * it "Memorized" again once that review is due (a successful review) moves it up
+ * one step: 14 → 30 → 90 days. Marking it again before it is due keeps the same
+ * gap, so tapping the button twice in a row doesn't skip ahead.
+ */
+export function nextConfidence(
+    prev: Pick<MemorizationEntry, "status" | "confidence" | "next_review_at"> | null,
+    status: MemorizationStatus,
+    now: number = Date.now(),
+): number {
+    if (status === "learning") return 1;
+    if (status !== "memorized") return 0;
+    if (!prev || (prev.status !== "memorized" && prev.status !== "review_due")) return MEMORIZED_START;
+    const current = Math.max(MEMORIZED_START, Math.min(MAX_CONFIDENCE, Math.round(prev.confidence ?? MEMORIZED_START)));
+    const dueAt = prev.next_review_at ? new Date(prev.next_review_at).getTime() : NaN;
+    const due = prev.status === "review_due" || !isFinite(dueAt) || dueAt - EARLY_REVIEW_GRACE_MS <= now;
+    return due ? Math.min(MAX_CONFIDENCE, current + 1) : current;
 }
 
 export async function setStatus(
@@ -34,10 +64,16 @@ export async function setStatus(
     ayah: number,
     status: MemorizationStatus,
     confidence?: number,
+    /** The entry as last read. Omit it and it is fetched, so the interval can build on it. */
+    prev?: MemorizationEntry | null,
 ): Promise<MemorizationEntry> {
     const verse_key = `${surah}:${ayah}`;
     const now = new Date().toISOString();
-    const conf = confidence ?? (status === "memorized" ? 3 : status === "learning" ? 1 : 0);
+    let conf = confidence;
+    if (conf === undefined) {
+        const before = prev === undefined && status === "memorized" ? await getEntry(userId, verse_key) : prev ?? null;
+        conf = nextConfidence(before, status);
+    }
     const row = {
         user_id: userId,
         verse_key,

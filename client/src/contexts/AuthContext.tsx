@@ -9,7 +9,20 @@ import { trackAuth } from "@/lib/auth-analytics";
 import { toast } from "sonner";
 import { apiUrl } from "@/lib/api";
 import { appShortcutPath } from "@/lib/app-shortcuts";
-import { appleCredential, closeProviderBrowser, exchangeProviderCode, isIosApp, openProviderInBrowser, type SocialProvider } from "@/lib/social-auth";
+import {
+    appleCredential,
+    closeProviderBrowser,
+    exchangeCodeKeepingVerifier,
+    exchangeProviderCode,
+    hasProviderVerifier,
+    hasStoredVerifier,
+    isIosApp,
+    linkErrorMessage,
+    openProviderInBrowser,
+    parseAuthCallback,
+    removeStorage,
+    type SocialProvider,
+} from "@/lib/social-auth";
 import { clearLocalStudyData } from "@/lib/local-data";
 
 interface AuthContextValue {
@@ -35,14 +48,17 @@ interface AuthContextValue {
 const Ctx = createContext<AuthContextValue | null>(null);
 const MOBILE_AUTH_CALLBACK = "masteringquran://auth/callback";
 export const RESET_PASSWORD_PATH = "/auth/reset-password";
-// The page URL as it was on load, before supabase-js strips auth tokens or errors from it.
+// The page URL as it was on load, before the sign-in code is stripped from it.
 const INITIAL_URL = typeof window !== "undefined" ? window.location.href : "";
+// Why the email or sign-in link on this page load failed, once that is known.
+let linkError: string | null = null;
 
 /** Error code from an email link that failed (for example "otp_expired"), if the page was opened from one. */
 export function initialAuthUrlError(): string | null {
-    if (!/[?#&]error(?:_code)?=/.test(INITIAL_URL)) return null;
-    return getAuthParams(INITIAL_URL).errorCode;
+    return parseAuthCallback(INITIAL_URL).errorCode ?? linkError;
 }
+
+export { linkErrorMessage };
 
 function isNativePlatform(): boolean {
     const capacitor = (window as typeof window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -51,12 +67,9 @@ function isNativePlatform(): boolean {
 
 // Every email link (magic link, sign-up confirmation, password reset) lands on the
 // same callback that already works, so no new redirect URLs need allow-listing.
+// The email templates send the apps a PKCE code and the website a token_hash (supabase/templates).
 function authRedirectUrl(): string {
     return isNativePlatform() ? MOBILE_AUTH_CALLBACK : `${window.location.origin}/auth/callback`;
-}
-
-function isRecoveryUrl(url: string): boolean {
-    return /[?#&]type=recovery(?:&|$)/.test(url);
 }
 
 // Move React Router to a new path from outside the router (deep links).
@@ -65,37 +78,76 @@ function routeTo(path: string) {
     window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-function getAuthParams(url: string) {
-    const normalizedUrl = url.replace("#", "?");
-    const params = new URL(normalizedUrl).searchParams;
-    return {
-        code: params.get("code"),
-        accessToken: params.get("access_token"),
-        refreshToken: params.get("refresh_token"),
-        errorCode: params.get("error_code") ?? params.get("error"),
-    };
+type LinkResult = { session: Session; recovery: boolean };
+type SupabaseModule = typeof import("@/lib/supabase");
+
+function codeError(code: string): Error {
+    return Object.assign(new Error(code), { code });
 }
 
-async function completeMobileSignIn(client: SupabaseClient, url: string): Promise<Session | null> {
-    const { code, accessToken, refreshToken } = getAuthParams(url);
-
-    if (code) {
-        const { access_token, refresh_token } = await exchangeProviderCode(code);
-        const { data, error } = await client.auth.setSession({ access_token, refresh_token });
-        if (error) throw error;
-        return data.session ?? null;
-    }
-
-    if (accessToken && refreshToken) {
-        const { data, error } = await client.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
+// Apps: only a PKCE code is accepted, and only with a secret this device saved when it asked for
+// the link. Email links use the main client's secret, Google the browser sign-in client's.
+async function completeMobileSignIn({ supabase, AUTH_STORAGE_KEY }: SupabaseModule, url: string): Promise<LinkResult> {
+    const { code } = parseAuthCallback(url);
+    if (!code) throw codeError("no_code");
+    const emailVerifier = `${AUTH_STORAGE_KEY}-code-verifier`;
+    const attempts: Array<() => Promise<LinkResult>> = [];
+    if (hasStoredVerifier(emailVerifier)) attempts.push(() => exchangeCodeKeepingVerifier(supabase, emailVerifier, code));
+    if (hasProviderVerifier()) {
+        attempts.push(async () => {
+            const { access_token, refresh_token } = await exchangeProviderCode(code);
+            const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
+            if (error) throw error;
+            if (!data.session) throw codeError("no_session");
+            return { session: data.session, recovery: false };
         });
-        if (error) throw error;
-        return data.session ?? null;
     }
+    if (attempts.length === 0) throw codeError("pkce_code_verifier_not_found");
+    let lastError: unknown = null;
+    for (const attempt of attempts) {
+        try {
+            return await attempt();
+        } catch (error) {
+            lastError = error;
+            // The code belongs to the other client: try that one. Anything else is final.
+            if ((error as { code?: string })?.code !== "bad_code_verifier") break;
+        }
+    }
+    throw lastError;
+}
 
-    return null;
+// Website: a token_hash from the email templates, or a PKCE code (Google, or emails sent with
+// the default template) that only this browser can redeem. Bare tokens in the URL are ignored.
+let webLink: Promise<{ recovery: boolean } | null> | null = null;
+let webLinkApplied = false;
+// Deep links already handled in this app session.
+const handledAuthUrls = new Set<string>();
+
+async function completeWebLink({ supabase, AUTH_STORAGE_KEY }: SupabaseModule, url: string): Promise<{ recovery: boolean } | null> {
+    const { code, tokenHash, type, errorCode } = parseAuthCallback(url);
+    const onCallback = new URL(url).pathname === "/auth/callback";
+    if (errorCode || !(tokenHash || (code && onCallback))) return null;
+    // Keep one-time values out of history, logs and later page views.
+    const clean = new URL(window.location.href);
+    for (const key of ["code", "token_hash", "type"]) clean.searchParams.delete(key);
+    window.history.replaceState(window.history.state, "", clean.pathname + clean.search + clean.hash);
+    const emailVerifier = `${AUTH_STORAGE_KEY}-code-verifier`;
+    try {
+        if (tokenHash) {
+            if (!type) throw codeError("bad_link_type");
+            const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+            if (error) throw error;
+            removeStorage(emailVerifier); // Saved when the link was asked for; not needed for this kind.
+            return { recovery: type === "recovery" };
+        }
+        if (!code || !hasStoredVerifier(emailVerifier)) throw codeError("pkce_code_verifier_not_found");
+        const { recovery } = await exchangeCodeKeepingVerifier(supabase, emailVerifier, code);
+        return { recovery };
+    } catch (error) {
+        console.error("Could not complete sign-in from the link", error);
+        linkError = (error as { code?: string })?.code ?? "exchange_failed";
+        return null;
+    }
 }
 
 // New accounts only (matches WELCOME_CUTOFF in functions/api/welcome.ts), so existing users are never emailed.
@@ -124,8 +176,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (session) maybeSendWelcome(session);
     }, [session]);
-    // Captured on first render, before supabase-js strips the tokens from the URL.
-    const [recoveryPending, setRecoveryPending] = useState(() => isRecoveryUrl(INITIAL_URL));
+    // Set only after a password reset link was actually redeemed (never from the URL alone).
+    const [recoveryPending, setRecoveryPending] = useState(false);
     const configured = isSupabaseConfigured();
 
     // Signed-out visitors do not load the sign-in library until they need it. After signing in,
@@ -133,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [listen, setListen] = useState(() =>
         isNativePlatform() ||
         window.location.pathname === "/auth/callback" ||
-        /(?:code|access_token|refresh_token)=/.test(INITIAL_URL) ||
+        /[?#&](?:code|token_hash)=/.test(INITIAL_URL) ||
         hasStoredSupabaseSession(),
     );
     useEffect(() => {
@@ -154,8 +206,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let cancelled = false;
         let unsubscribe: (() => void) | null = null;
         let appUrlListener: { remove: () => Promise<void> } | null = null;
-        void import("@/lib/supabase").then(async ({ supabase }) => {
+        void import("@/lib/supabase").then(async (supabaseModule) => {
+            const { supabase } = supabaseModule;
             if (cancelled) return;
+            if (!nativePlatform) {
+                // Once per page load, even if this effect runs twice: each link works only once.
+                webLink ??= completeWebLink(supabaseModule, INITIAL_URL);
+                const link = await webLink;
+                if (cancelled) return;
+                if (link?.recovery && !webLinkApplied) {
+                    webLinkApplied = true;
+                    setRecoveryPending(true);
+                    if (window.location.pathname !== "/auth/callback") routeTo(RESET_PASSWORD_PATH);
+                }
+            }
             const { data } = await supabase.auth.getSession();
             if (cancelled) return;
             setSession(data.session ?? null);
@@ -175,16 +239,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     return;
                 }
                 if (!url.startsWith(MOBILE_AUTH_CALLBACK)) return;
-                const recovery = isRecoveryUrl(url);
-                const { errorCode } = getAuthParams(url);
+                // A cold start can deliver the same link twice (launch URL and appUrlOpen); codes work once.
+                if (handledAuthUrls.has(url)) return;
+                handledAuthUrls.add(url);
+                const { errorCode } = parseAuthCallback(url);
                 void closeProviderBrowser();
                 try {
                     // Closed the Google page without signing in.
                     if (errorCode === "access_denied") return;
-                    if (errorCode) throw new Error(errorCode);
-                    const newSession = await completeMobileSignIn(supabase, url);
-                    if (newSession) setSession(newSession);
-                    trackAuth(recovery ? "password_reset_link_open" : "auth_callback_success", { source: "deep_link", user_id: newSession?.user.id });
+                    if (errorCode) throw codeError(errorCode);
+                    const { session: newSession, recovery } = await completeMobileSignIn(supabaseModule, url);
+                    setSession(newSession);
+                    trackAuth(recovery ? "password_reset_link_open" : "auth_callback_success", { source: "deep_link", user_id: newSession.user.id });
                     if (recovery) {
                         setRecoveryPending(true);
                         routeTo(RESET_PASSWORD_PATH);
@@ -193,11 +259,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     }
                 } catch (error) {
                     console.error("Could not complete mobile sign-in", error);
-                    trackAuth("auth_callback_error", { source: "deep_link", error_code: errorCode ?? "exchange_failed" });
-                    toast.error(errorCode === "otp_expired"
-                        ? "This email link has expired or was already used. Please request a new one."
-                        : "We could not sign you in with that link. Please try again.");
-                    routeTo(errorCode === "otp_expired" ? "/?auth_error=expired" : "/?auth_error=1");
+                    const failure = errorCode ?? (error as { code?: string })?.code ?? "exchange_failed";
+                    trackAuth("auth_callback_error", { source: "deep_link", error_code: failure });
+                    toast.error(linkErrorMessage(failure));
+                    routeTo(failure === "otp_expired" ? "/?auth_error=expired" : "/?auth_error=1");
                 }
             };
             appUrlListener = await CapacitorApp.addListener("appUrlOpen", ({ url }) => void finish(url));

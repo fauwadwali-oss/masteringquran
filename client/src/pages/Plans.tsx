@@ -94,8 +94,8 @@ function PlanDetail({ plan, onBack }: { plan: ReadingPlan; onBack: () => void })
                 </h1>
                 <p className="text-slate-600 dark:text-slate-300 max-w-xl mx-auto">{plan.blurb}</p>
                 <div className="flex items-center justify-center gap-3 text-xs text-slate-500">
-                    <span className="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full">{plan.days.length} days</span>
-                    <span className="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full">{plan.duration_days} day span</span>
+                    <span className="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full">{plan.days.length} readings</span>
+                    <span className="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-full">over {plan.duration_days} days</span>
                 </div>
             </div>
 
@@ -235,10 +235,10 @@ function PlansInner() {
                                             <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white">{plan.name}</CardTitle>
                                             <div className="flex items-center gap-2 text-xs text-slate-500">
                                                 <Calendar className="h-3 w-3" />
-                                                <span>{plan.days.length} days</span>
+                                                <span>{plan.days.length} readings</span>
                                                 <span>·</span>
                                                 <BookOpen className="h-3 w-3" />
-                                                <span>{plan.duration_days} day span</span>
+                                                <span>over {plan.duration_days} days</span>
                                             </div>
                                         </CardHeader>
                                         <CardContent>

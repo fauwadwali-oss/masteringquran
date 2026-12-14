@@ -1,8 +1,10 @@
 package com.nusratwaliventures.masteringquran;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -22,6 +24,7 @@ import android.widget.RemoteViews;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Calendar;
 import java.util.TimeZone;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -31,10 +34,61 @@ public class VerseWidget extends AppWidgetProvider {
 
     private static final String TAG = "VerseWidget";
     private static Typeface amiri;
+    /** Sent to this receiver only (explicit intent), just after local midnight. */
+    private static final String ACTION_NEW_DAY = "com.nusratwaliventures.masteringquran.VERSE_WIDGET_NEW_DAY";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) update(context, manager, id);
+        if (ids.length > 0) scheduleNewDay(context);
+    }
+
+    // The verse changes at local midnight. updatePeriodMillis alone (hourly, and Doze can stretch it)
+    // would leave yesterday's verse up for a while, so also refresh at midnight and when the
+    // clock or time zone changes. DATE_CHANGED only reaches manifest receivers before Android 8;
+    // TIME_SET and TIMEZONE_CHANGED still do, and the midnight alarm covers the rest.
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        String action = intent.getAction();
+        if (ACTION_NEW_DAY.equals(action)
+            || Intent.ACTION_DATE_CHANGED.equals(action)
+            || Intent.ACTION_TIME_CHANGED.equals(action)
+            || Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, VerseWidget.class));
+            onUpdate(context, manager, ids);
+            return;
+        }
+        super.onReceive(context, intent);
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarms != null) alarms.cancel(newDayIntent(context));
+    }
+
+    private static PendingIntent newDayIntent(Context context) {
+        Intent intent = new Intent(context, VerseWidget.class).setAction(ACTION_NEW_DAY);
+        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** One alarm a few seconds after the next local midnight. Inexact, needs no permission, and replaces any earlier one. */
+    private static void scheduleNewDay(Context context) {
+        try {
+            AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (alarms == null) return;
+            Calendar next = Calendar.getInstance();
+            next.add(Calendar.DAY_OF_YEAR, 1);
+            next.set(Calendar.HOUR_OF_DAY, 0);
+            next.set(Calendar.MINUTE, 0);
+            next.set(Calendar.SECOND, 5);
+            next.set(Calendar.MILLISECOND, 0);
+            // RTC (not wakeup): a sleeping phone shows no widget; it is delivered when the screen comes on.
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC, next.getTimeInMillis(), newDayIntent(context));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not schedule the midnight refresh", e);
+        }
     }
 
     @Override
@@ -68,14 +122,32 @@ public class VerseWidget extends AppWidgetProvider {
             }
             int arabicDp = Math.max(30, textDp - englishDp);
 
+            String arabicText = verse.getString("ar");
+            Bitmap picture = null;
+            try {
+                picture = arabic(context, arabicText, widthDp, arabicDp);
+            } catch (OutOfMemoryError e) {
+                // Rare (the picture is capped near 1 MB), but then show the verse as plain text instead.
+                Log.w(TAG, "No memory for the Arabic picture, showing text", e);
+            }
+
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.verse_widget);
-            views.setTextViewText(R.id.verse_reference, verse.getString("name") + " " + surah + ":" + ayah);
-            views.setTextViewText(R.id.verse_english, english);
+            String reference = verse.getString("name") + " " + surah + ":" + ayah;
+            // The English is Saheeh International (scripts/widget/build.py): credit it when shown.
+            views.setTextViewText(R.id.verse_reference, showEnglish ? reference + " \u00b7 Saheeh International" : reference);
             views.setTextViewTextSize(R.id.verse_english, android.util.TypedValue.COMPLEX_UNIT_SP, englishSp);
-            views.setViewVisibility(R.id.verse_english, showEnglish ? View.VISIBLE : View.GONE);
             views.setViewVisibility(R.id.verse_continue, tall ? View.VISIBLE : View.GONE);
-            views.setImageViewBitmap(R.id.verse_arabic, arabic(context, verse.getString("ar"), widthDp, arabicDp));
-            views.setContentDescription(R.id.verse_arabic, verse.getString("ar"));
+            if (picture != null) {
+                views.setTextViewText(R.id.verse_english, english);
+                views.setViewVisibility(R.id.verse_english, showEnglish ? View.VISIBLE : View.GONE);
+                views.setViewVisibility(R.id.verse_arabic, View.VISIBLE);
+                views.setImageViewBitmap(R.id.verse_arabic, picture);
+                views.setContentDescription(R.id.verse_arabic, arabicText);
+            } else {
+                views.setViewVisibility(R.id.verse_arabic, View.GONE);
+                views.setTextViewText(R.id.verse_english, showEnglish ? arabicText + "\n\n" + english : arabicText);
+                views.setViewVisibility(R.id.verse_english, View.VISIBLE);
+            }
             views.setOnClickPendingIntent(R.id.verse_root, open(context, 1, "quran/" + surah + "/" + ayah));
             views.setOnClickPendingIntent(R.id.verse_continue, open(context, 2, "continue"));
             manager.updateAppWidget(id, views);
