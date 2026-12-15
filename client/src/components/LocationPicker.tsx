@@ -20,7 +20,9 @@ async function currentCoords(): Promise<{ latitude: number; longitude: number }>
 
 async function wasDeclined(err: unknown): Promise<boolean> {
     if (Capacitor.isNativePlatform()) {
-        return (await Geolocation.checkPermissions().catch(() => null))?.location === "denied";
+        // Android declares only approximate location, so read coarseLocation there; iOS reports both the same.
+        const status = await Geolocation.checkPermissions().catch(() => null);
+        return (status?.coarseLocation ?? status?.location) === "denied";
     }
     return (err as GeolocationPositionError | undefined)?.code === 1;
 }

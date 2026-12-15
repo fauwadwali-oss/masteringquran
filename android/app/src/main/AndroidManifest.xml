@@ -80,7 +80,8 @@
     <!-- Quran audio and playlists keep playing with the app in the background (media notification) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- Prayer times and Qibla use the web view's location (navigator.geolocation) -->
+    <!-- Prayer times and Qibla need only the nearest city, so approximate location is enough
+         (LocationPicker asks with enableHighAccuracy: false). No ACCESS_FINE_LOCATION: without it
+         the Geolocation plugin requests coarse only, and Play needs no precise-location declaration. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 </manifest>

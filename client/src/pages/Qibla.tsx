@@ -151,7 +151,7 @@ export default function Qibla() {
                     {place && km !== null && km < 3 && (
                         <Card className="border-2 border-purple-200 dark:border-purple-900/40">
                             <CardContent className="p-8 text-center text-slate-700 dark:text-slate-200">
-                                This location is within a few kilometres of the Kaaba, too close for a city-level bearing. Use your current location for a precise direction, or face the Kaaba directly.
+                                This location is within a few kilometres of the Kaaba, too close for a bearing from an approximate location. Face the Kaaba directly.
                             </CardContent>
                         </Card>
                     )}
