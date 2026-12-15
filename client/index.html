@@ -89,7 +89,8 @@
   <script type="module">
     const analyticsEndpoint = import.meta.env.VITE_ANALYTICS_ENDPOINT;
     const analyticsWebsiteId = import.meta.env.VITE_ANALYTICS_WEBSITE_ID;
-    if (analyticsEndpoint && analyticsWebsiteId) {
+    // Never in the iOS and Android apps (their store privacy answers declare no third-party analytics).
+    if (analyticsEndpoint && analyticsWebsiteId && !window.Capacitor?.isNativePlatform?.()) {
       const script = document.createElement("script");
       script.defer = true;
       script.src = `${analyticsEndpoint.replace(/\/$/, "")}/umami`;
