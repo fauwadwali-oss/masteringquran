@@ -58,7 +58,7 @@ export default function Account() {
                                 This permanently deletes your sign-in and everything saved with it: bookmarks, notes, memorization, reading streak, playlists, lesson progress, zakat records, reminders and question counts. It also clears study data saved in this browser or app, such as reading plans. Data on your other devices stays there until you clear it. It cannot be undone.
                             </p>
                             <p className="text-sm">
-                                Sign-in diagnostics are kept without any link to you.
+                                After deletion, sign-in diagnostics are kept without any link to you.
                             </p>
                             {user?.identities?.some((i) => i.provider === "apple") && !isIosApp() && (
                                 <p className="text-sm">
