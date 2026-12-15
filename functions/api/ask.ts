@@ -3,7 +3,7 @@
 // that fetches grounding data from Quran.com API and our nwv-islamic-data mirror.
 
 import { corsHeaders, getSupabaseUser, jsonResponse, preflight, type SupabaseEnv } from "../_lib/auth";
-import { buildMessages, claimQuestion, parseAskBody } from "../_lib/ask-input";
+import { buildMessages, claimQuestion, parseAskBody, refundQuestion } from "../_lib/ask-input";
 import { checkHadithCitations } from "../_lib/hadith-check";
 import { ISLAMIC_DATA_BASE as DATA_BASE, HADITH_COLLECTION_NAMES, gradeSummary, GRADE_SUMMARY_LABEL, hadithCitation, matchesPublishedNumber, searchHadith, sunnahUrl, type HadithRecord } from "../../client/src/lib/hadith";
 import duasData from "../../client/src/data/duas.json";
@@ -534,7 +534,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
                     wrote = true;
                     send({ type: "text", text: "\n\nI'm sorry, I can't help with that question. A local imam or qualified scholar may be able to. I'm glad to help you study a verse, a hadith, or a tafsir." });
                 }
-                if (stopReason === "max_tokens") send({ type: "text", text: "\n\n(This answer was cut short because it reached the length limit.)" });
+                if (stopReason === "max_tokens" && wrote) send({ type: "text", text: "\n\n(This answer was cut short because it reached the length limit.)" });
                 break;
             }
             if (!wrote) throw new Error("No answer could be written for that question. Please try rephrasing it.");
@@ -551,7 +551,19 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         } catch (err) {
             // Release (checked) whatever the model already wrote before reporting the error.
             await quotes.flush().catch(() => undefined);
-            if (!abort.signal.aborted) send({ type: "error", message: err instanceof Error ? err.message : String(err) });
+            if (!abort.signal.aborted) {
+                // Nothing was written, so the question is given back. Not when the reader left: a
+                // closed tab would otherwise make questions free while still costing model tokens.
+                let message = err instanceof Error ? err.message : String(err);
+                if (!wrote) {
+                    const refunded = await refundQuestion(request, env, quota.claim_id);
+                    if (refunded) {
+                        send({ type: "quota", used: refunded.used, limit: refunded.limit });
+                        message += " This question was not counted toward today's limit.";
+                    }
+                }
+                send({ type: "error", message });
+            }
         } finally {
             writer.close().catch(() => undefined);
         }
