@@ -566,6 +566,7 @@ export default function Share() {
                                             <VersePoster
                                                 ref={cardRef}
                                                 verse={poster}
+                                                kind={cardKind}
                                                 template={template}
                                                 format={format}
                                                 showTranslation={showTranslation}
@@ -619,8 +620,8 @@ export default function Share() {
 
 const DESIGN_WIDTH: Record<Format, number> = { square: 580, story: 400 };
 
-const VersePoster = forwardRef<HTMLDivElement, { verse: VerseData; template: Template; format: Format; showTranslation: boolean }>(
-    function VersePoster({ verse, template, format, showTranslation }, ref) {
+const VersePoster = forwardRef<HTMLDivElement, { verse: VerseData; kind: CardKind; template: Template; format: Format; showTranslation: boolean }>(
+    function VersePoster({ verse, kind, template, format, showTranslation }, ref) {
         const isStory = format === "story";
         const longArabic = verse.arabic.length > 190;
         const longTranslation = verse.translation.length > 250;
@@ -652,7 +653,7 @@ const VersePoster = forwardRef<HTMLDivElement, { verse: VerseData; template: Tem
             fit();
             document.fonts?.ready.then(fit).catch(() => undefined);
             return () => { active = false; };
-        }, [verse.arabic, verse.translation, showTranslation, aspectRatio]);
+        }, [verse.arabic, verse.translation, showTranslation, aspectRatio, kind]);
 
         // The card is laid out at one size on every screen and only scaled for the preview,
         // so every phone makes the same picture.
@@ -688,7 +689,7 @@ const VersePoster = forwardRef<HTMLDivElement, { verse: VerseData; template: Tem
                                 <img src="/mq-logo-mark.svg" alt="" crossOrigin="anonymous" className={cn("w-auto drop-shadow-md", compact ? "h-7" : "h-9")} />
                                 <div>
                                     <p className={cn("font-bold leading-none whitespace-nowrap", template.refColor, compact ? "text-xs" : "text-sm")}>Mastering Quran</p>
-                                    {!compact && <p className={cn("mt-1 text-[10px] uppercase tracking-[0.22em]", template.mutedColor)}>Share a verse</p>}
+                                    {!compact && <p className={cn("mt-1 text-[10px] uppercase tracking-[0.22em]", template.mutedColor)}>{kind === "hadith" ? "Share a hadith" : kind === "dua" ? "Share a du'a" : "Share a verse"}</p>}
                                 </div>
                             </div>
                             <div className={cn("shrink-0 whitespace-nowrap rounded-full border font-bold", template.refColor, "border-current/25", compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1 text-xs")}>
@@ -698,11 +699,14 @@ const VersePoster = forwardRef<HTMLDivElement, { verse: VerseData; template: Tem
 
                         <div ref={bodyEl} className="flex min-h-0 flex-col justify-center">
                             <div ref={textEl} className={cn("flex shrink-0 flex-col items-center text-center", compact ? "gap-2 py-2" : isStory ? "gap-7 py-8" : "gap-5 py-5")}>
-                                <div className="flex w-full items-center gap-3">
-                                    <span className={cn("h-px flex-1", template.accent, "opacity-55")} />
-                                    <span className={cn("font-amiri", template.refColor, compact ? "text-base" : "text-xl")}>﷽</span>
-                                    <span className={cn("h-px flex-1", template.accent, "opacity-55")} />
-                                </div>
+                                {/* The basmala opens Quran text, so it is shown on verse cards only. */}
+                                {kind === "verse" && (
+                                    <div className="flex w-full items-center gap-3">
+                                        <span className={cn("h-px flex-1", template.accent, "opacity-55")} />
+                                        <span className={cn("font-amiri", template.refColor, compact ? "text-base" : "text-xl")}>﷽</span>
+                                        <span className={cn("h-px flex-1", template.accent, "opacity-55")} />
+                                    </div>
+                                )}
 
                                 <p
                                     className={cn("w-full text-right font-amiri font-normal", template.arabicColor)}

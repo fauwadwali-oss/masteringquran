@@ -79,6 +79,8 @@ export interface Quota {
     allowed: boolean;
     used: number;
     limit: number;
+    /** One-time receipt for refundQuestion. Not sent to the browser; a refund only ever undoes its own claim. */
+    claim_id?: string;
 }
 
 /** Spends one of today's questions. null means the limit could not be checked, so the caller must not answer. */
@@ -93,6 +95,24 @@ export async function claimQuestion(request: Request, env: SupabaseEnv): Promise
         if (!res.ok) return null;
         const q = (await res.json()) as Quota;
         return typeof q?.allowed === "boolean" ? q : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Gives back the question behind a claim when no answer could be written. Returns the new count, or null. */
+export async function refundQuestion(request: Request, env: SupabaseEnv, claimId: string | undefined): Promise<{ used: number; limit: number } | null> {
+    if (!claimId) return null;
+    const { url, anonKey } = supabaseConfig(env);
+    try {
+        const res = await fetch(`${url}/rest/v1/rpc/mq_refund_ai_question`, {
+            method: "POST",
+            headers: { apikey: anonKey, Authorization: `Bearer ${bearerToken(request)}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ p_claim: claimId }),
+        });
+        if (!res.ok) return null;
+        const q = (await res.json()) as { used: number; limit: number } | null;
+        return typeof q?.used === "number" && typeof q?.limit === "number" ? q : null;
     } catch {
         return null;
     }
