@@ -15,15 +15,15 @@ import { cn } from "@/lib/utils";
 
 export const APP_PLAYER_HEIGHT = "4.75rem";
 
-/** Seconds played and in total. Only follows the audio while `on`. */
+/** Seconds played and in total. Only follows the audio while `on`. Once a file has ended, Play starts from the beginning, so it reads 0. */
 function useClock(audio: HTMLAudioElement | null, on: boolean, every: number) {
-    const [clock, setClock] = useState({ at: 0, length: 0 });
+    const [clock, setClock] = useState({ at: 0, length: 0, ended: false });
     useEffect(() => {
         if (!audio || !on) return;
         const read = () =>
             setClock((c) => {
-                const next = { at: audio.currentTime || 0, length: Number.isFinite(audio.duration) ? audio.duration : 0 };
-                return next.at === c.at && next.length === c.length ? c : next;
+                const next = audio.ended ? { at: 0, length: 0, ended: true } : { at: audio.currentTime || 0, length: Number.isFinite(audio.duration) ? audio.duration : 0, ended: false };
+                return next.at === c.at && next.length === c.length && next.ended === c.ended ? c : next;
             });
         read();
         const timer = setInterval(read, every);
@@ -140,7 +140,7 @@ function FullPlayer({ onStop }: { onStop: () => void }) {
     const { surah, timings, mode } = nowPlaying;
     const ms = clock.at * 1000;
     const timing = timingAt(timings, ms);
-    const ayah = nowPlaying.ayah ?? timing?.ayah ?? (timings.length ? 1 : undefined);
+    const ayah = nowPlaying.ayah ?? timing?.ayah ?? (timings.length || clock.ended ? 1 : undefined);
     const at = drag ?? clock.at;
     const tool = "flex min-h-[4.2rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[0.82rem] font-medium leading-tight";
     const tools: [typeof Gauge, string, boolean, () => void, boolean?][] = [
