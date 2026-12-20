@@ -18,10 +18,12 @@
   src: url("@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2") format("woff2-variations");
 }
 
+/* Arabic uses block, not optional or swap: the phone's own Arabic font puts some Quran vowel marks
+   in the wrong place, so wait for Amiri instead of showing that font first. */
 @font-face {
   font-family: "Amiri";
   font-style: normal;
-  font-display: optional;
+  font-display: block;
   font-weight: 400;
   src: url("@fontsource/amiri/files/amiri-arabic-400-normal.woff2") format("woff2");
 }
@@ -29,12 +31,26 @@
 @font-face {
   font-family: "Amiri";
   font-style: normal;
-  font-display: optional;
+  font-display: block;
   font-weight: 700;
   src: url("@fontsource/amiri/files/amiri-arabic-700-normal.woff2") format("woff2");
 }
 
 @custom-variant dark (&:is(.dark *));
+
+/* Arabic text. Amiri's marks need about 1.8em of line; --tw-leading replaces the tight default of the
+   text-* sizes, and any leading-* class still wins. */
+@utility font-amiri {
+  --tw-leading: 1.8;
+  font-family: "Amiri", serif;
+  letter-spacing: 0;
+}
+
+/* Urdu translations. Apple devices have Noto Nastaliq Urdu; elsewhere Amiri covers every Urdu letter. */
+@utility font-noto-nastaliq {
+  font-family: "Noto Nastaliq Urdu", "Amiri", serif;
+  letter-spacing: 0;
+}
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);

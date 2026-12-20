@@ -31,9 +31,9 @@ export default function LearnHarakat() {
                                     <h3 className="font-bold text-lg text-slate-900 dark:text-white">
                                         {h.transliteration}
                                     </h3>
-                                    <p className="font-amiri text-sm text-slate-500" dir="rtl">{h.name}</p>
+                                    <p className="font-amiri text-base text-slate-500" dir="rtl">{h.name}</p>
                                 </div>
-                                <span className="font-amiri text-6xl text-emerald-700 dark:text-emerald-400 leading-none" dir="rtl">
+                                <span className="font-amiri text-6xl text-emerald-700 dark:text-emerald-400 leading-[1.6]" dir="rtl">
                                     {h.arabic}
                                 </span>
                             </div>

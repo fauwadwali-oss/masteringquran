@@ -146,7 +146,7 @@ export default function Topics() {
                                     <Card key={i} className="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                                         <CardContent className="p-6 space-y-3">
                                             <p className={`text-xs font-semibold uppercase tracking-wider ${c.text}`}>Quran {v.verse_key}</p>
-                                            <p className="font-amiri text-2xl md:text-3xl leading-loose text-slate-900 dark:text-slate-100 text-right" dir="rtl">
+                                            <p className="font-amiri text-2xl md:text-3xl leading-[2.5] text-slate-900 dark:text-slate-100 text-right" dir="rtl">
                                                 {v.arabic}
                                             </p>
                                             <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
@@ -222,7 +222,7 @@ export default function Topics() {
                                         </div>
                                         <div>
                                             <h3 className="font-semibold text-lg text-slate-900 dark:text-white">{t.name}</h3>
-                                            {t.arabic && <p className="font-amiri text-base text-slate-500 dark:text-slate-400" dir="rtl">{t.arabic}</p>}
+                                            {t.arabic && <p className="font-amiri text-lg text-slate-500 dark:text-slate-400" dir="rtl">{t.arabic}</p>}
                                         </div>
                                         <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{t.description}</p>
                                     </CardContent>

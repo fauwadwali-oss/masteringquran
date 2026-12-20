@@ -93,7 +93,7 @@ function DhikrText({ d, large }: { d: Dhikr; large?: boolean }) {
     return (
         <>
             <p
-                className={cn("font-amiri whitespace-pre-line text-right leading-loose text-slate-900 dark:text-slate-100", large ? "text-3xl md:text-4xl" : "text-2xl md:text-3xl")}
+                className={cn("font-amiri whitespace-pre-line text-right text-slate-900 dark:text-slate-100", large ? "text-3xl md:text-4xl" : "text-2xl md:text-3xl", "leading-[2.2]")}
                 dir="rtl"
                 lang="ar"
             >

@@ -137,7 +137,7 @@ export default function Names() {
                                                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
                                                     {name.number}
                                                 </span>
-                                                <p className="font-amiri text-right text-3xl leading-tight text-amber-800 dark:text-amber-300" lang="ar" dir="rtl">
+                                                <p className="font-amiri text-right text-3xl text-amber-800 dark:text-amber-300" lang="ar" dir="rtl">
                                                     {name.arabic}
                                                 </p>
                                             </div>

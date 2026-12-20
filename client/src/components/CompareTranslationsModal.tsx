@@ -74,7 +74,7 @@ export default function CompareTranslationsModal({ verseKey, onClose }: Props) {
                             {!arabic && Object.keys(translations).length === 0 && <p role="alert" className="text-sm text-slate-600 dark:text-slate-300">We could not load the translations. Check your internet connection.</p>}
                             {arabic && (
                                 <div className="pb-4 border-b border-slate-100 dark:border-slate-800">
-                                    <p className="font-amiri text-2xl md:text-3xl leading-loose text-slate-900 dark:text-slate-100 text-right" dir="rtl">
+                                    <p className="font-amiri text-2xl md:text-3xl leading-[2.5] text-slate-900 dark:text-slate-100 text-right" dir="rtl">
                                         {arabic}
                                     </p>
                                 </div>
@@ -89,7 +89,7 @@ export default function CompareTranslationsModal({ verseKey, onClose }: Props) {
                                             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">{t.language}</span>
                                             <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{t.name}</span>
                                         </div>
-                                        <p className={`text-sm leading-relaxed ${dir === "rtl" ? "text-right font-noto-nastaliq text-base" : "text-left"} text-slate-700 dark:text-slate-300`} dir={dir}>
+                                        <p className={`${dir === "rtl" ? "text-right font-noto-nastaliq text-lg leading-[2.2]" : "text-left text-sm leading-relaxed"} text-slate-700 dark:text-slate-300`} dir={dir}>
                                             {text}
                                         </p>
                                     </div>

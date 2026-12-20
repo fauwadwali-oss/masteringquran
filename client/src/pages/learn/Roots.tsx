@@ -132,7 +132,7 @@ function RootCard({
                 <CardContent className="p-5">
                     <div className="flex items-start justify-between gap-3 flex-wrap">
                         <div className="flex items-start gap-4">
-                            <span className="font-amiri text-4xl text-emerald-700 dark:text-emerald-400 leading-none" dir="rtl">
+                            <span className="font-amiri text-4xl text-emerald-700 dark:text-emerald-400 leading-[1.6]" dir="rtl">
                                 {root.root}
                             </span>
                             <div>

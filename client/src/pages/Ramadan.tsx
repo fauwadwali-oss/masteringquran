@@ -141,7 +141,7 @@ export default function Ramadan() {
                                 <HandHeart className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
                                 <span className="min-w-0">
                                     <span className="block font-semibold text-slate-900 dark:text-white">{d.title}</span>
-                                    <span className="mt-2 block text-lg leading-loose text-slate-800 dark:text-slate-200" style={{ fontFamily: "'Amiri', serif" }} lang="ar" dir="rtl">{d.arabic}</span>
+                                    <span className="mt-2 block text-lg font-amiri leading-[2.2] text-slate-800 dark:text-slate-200" lang="ar" dir="rtl">{d.arabic}</span>
                                     <span className="block text-xs text-slate-500 dark:text-slate-400">{d.reference}</span>
                                 </span>
                             </Link>

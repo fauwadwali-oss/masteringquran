@@ -78,7 +78,7 @@ export default function LearnFirstSurah() {
                                             )}
                                         >
                                             <div className="flex items-center gap-2">
-                                                <span className="font-amiri text-3xl text-slate-900 dark:text-white leading-none">
+                                                <span className="font-amiri text-3xl text-slate-900 dark:text-white">
                                                     {w.arabic}
                                                 </span>
                                                 <ArabicAudioButton text={w.arabic} size="sm" />

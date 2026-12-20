@@ -124,8 +124,9 @@ export default function VerseInline({ verseKey, compact = false }: Props) {
                 <div className="space-y-2">
                     <p
                         className={cn(
-                            "font-amiri text-slate-900 dark:text-white text-right leading-[2.1]",
-                            compact ? "text-lg md:text-xl" : "text-xl md:text-2xl",
+                            "font-amiri text-slate-900 dark:text-white text-right",
+                            compact ? "text-xl" : "text-2xl",
+                            "leading-[2.5]",
                         )}
                         dir="rtl"
                     >

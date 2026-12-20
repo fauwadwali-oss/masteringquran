@@ -33,7 +33,7 @@ function DuaCard({ d, showCategory }: { d: Dua; showCategory?: boolean }) {
                         )}
                     </div>
                 </div>
-                <p className="font-amiri text-2xl md:text-3xl leading-loose text-slate-900 dark:text-slate-100 text-right" dir="rtl" lang="ar">
+                <p className="font-amiri text-2xl md:text-3xl leading-[2.2] text-slate-900 dark:text-slate-100 text-right" dir="rtl" lang="ar">
                     {d.arabic}
                 </p>
                 {d.transliteration && <p className="text-sm italic text-slate-500 dark:text-slate-400">{d.transliteration}</p>}

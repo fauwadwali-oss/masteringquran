@@ -91,7 +91,7 @@ function writeLocalBookmarks(list: Bookmark[]) {
 /** Right-to-left script and font for Urdu; everything else reads left to right. */
 function translationStyle(id: string) {
     const urdu = TRANSLATIONS.find((t) => t.id === id)?.language === "Urdu";
-    return { dir: urdu ? ("rtl" as const) : ("ltr" as const), className: urdu ? "text-right leading-loose font-noto-nastaliq text-lg" : "leading-relaxed text-[15px]", rtl: urdu };
+    return { dir: urdu ? ("rtl" as const) : ("ltr" as const), className: urdu ? "text-right font-noto-nastaliq text-lg leading-[2.2]" : "leading-relaxed text-[15px]", rtl: urdu };
 }
 
 // Strip HTML footnote markers from Quran.com translation text
@@ -961,7 +961,7 @@ export default function Quran() {
                                                     {surah.number}
                                                 </span>
                                                 <span className="font-medium">{surah.englishName}</span>
-                                                <span className="text-slate-600 dark:text-slate-300 text-sm font-amiri">{surah.name}</span>
+                                                <span className="text-slate-600 dark:text-slate-300 text-base font-amiri">{surah.name}</span>
                                             </span>
                                         </SelectItem>
                                     ))}
@@ -1405,8 +1405,8 @@ export default function Quran() {
                         {/* Bismillah */}
                         {viewMode === "surah" && currentSurah?.number !== 1 && currentSurah?.number !== 9 && (
                             <div className="text-center py-10 mb-4">
-                                <div className="inline-block bg-white dark:bg-slate-900 rounded-2xl px-12 py-8 shadow-lg border border-emerald-100 dark:border-slate-800">
-                                    <p className="font-amiri text-3xl md:text-5xl text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                                <div className="inline-block bg-white dark:bg-slate-900 rounded-2xl px-5 md:px-12 py-8 shadow-lg border border-emerald-100 dark:border-slate-800">
+                                    <p className="font-amiri text-3xl md:text-5xl text-emerald-800 dark:text-emerald-300 leading-[2.2]">
                                         بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
                                     </p>
                                     <p className="text-slate-500 text-sm mt-4">In the name of Allah, the Most Gracious, the Most Merciful</p>
@@ -1495,15 +1495,17 @@ export default function Quran() {
                                             <TajweedText
                                                 html={verse.arabicTajweed}
                                                 className={cn(
-                                                    "font-amiri leading-[2.8] text-slate-900 selection:bg-emerald-200 dark:text-slate-100 dark:selection:bg-emerald-800",
-                                                    beginnerMode ? "text-4xl md:text-5xl lg:text-[3.25rem]" : "text-3xl md:text-4xl lg:text-[2.75rem]",
+                                                    "font-amiri text-slate-900 selection:bg-emerald-200 dark:text-slate-100 dark:selection:bg-emerald-800",
+                                                    beginnerMode ? "text-[2.5rem] md:text-[3.25rem] lg:text-[3.5rem]" : "text-[2.125rem] md:text-[2.5rem] lg:text-5xl",
+                                                    "leading-[2.6]",
                                                 )}
                                             />
                                         ) : (
                                             <p
                                                 className={cn(
-                                                    "font-amiri leading-[2.8] text-slate-900 selection:bg-emerald-200 dark:text-slate-100 dark:selection:bg-emerald-800",
-                                                    beginnerMode ? "text-4xl md:text-5xl lg:text-[3.25rem]" : "text-3xl md:text-4xl lg:text-[2.75rem]",
+                                                    "font-amiri text-slate-900 selection:bg-emerald-200 dark:text-slate-100 dark:selection:bg-emerald-800",
+                                                    beginnerMode ? "text-[2.5rem] md:text-[3.25rem] lg:text-[3.5rem]" : "text-[2.125rem] md:text-[2.5rem] lg:text-5xl",
+                                                    "leading-[2.6]",
                                                 )}
                                                 dir="rtl"
                                             >

@@ -32,7 +32,7 @@ export default function LearnLetters() {
                                 : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-emerald-300 hover:shadow-md"
                         }`}
                     >
-                        <span className="font-amiri text-5xl text-slate-900 dark:text-white leading-none" dir="rtl">
+                        <span className="font-amiri text-5xl text-slate-900 dark:text-white leading-[1.4]" dir="rtl">
                             {l.char}
                         </span>
                         <span className="text-[10px] font-medium text-slate-500">{l.transliteration}</span>

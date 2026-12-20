@@ -229,7 +229,7 @@ export default function PrayerTimes() {
                                         </p>
                                         <p className="mt-1 text-emerald-100/90">at {fmt(info.nextAt)}</p>
                                     </div>
-                                    <p className="text-3xl text-emerald-100/90 md:text-4xl" style={{ fontFamily: "'Amiri', serif" }} lang="ar" dir="rtl">
+                                    <p className="font-amiri text-3xl text-emerald-100/90 md:text-4xl" lang="ar" dir="rtl">
                                         {PRAYER_ARABIC[info.next]}
                                     </p>
                                 </div>

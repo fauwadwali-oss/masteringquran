@@ -152,7 +152,7 @@ export default function CalendarPage() {
                                             {m.number === todayHijri.month && <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">This month</span>}
                                         </div>
                                         <p className="font-semibold text-slate-900 dark:text-white">{m.name}</p>
-                                        <p className="text-lg text-indigo-700 dark:text-indigo-400" style={{ fontFamily: "'Amiri', serif" }} lang="ar" dir="rtl">{m.arabic}</p>
+                                        <p className="font-amiri text-lg text-indigo-700 dark:text-indigo-400" lang="ar" dir="rtl">{m.arabic}</p>
                                         {m.note && <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{m.note}</p>}
                                     </CardContent>
                                 </Card>

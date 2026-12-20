@@ -136,7 +136,8 @@ export default function TajweedText({ html, className = "" }: { html: string; cl
                     // Verse-end ornament — subtle gold glyph, smaller than main text
                     return (
                         <span key={i} className="inline-block mx-1 text-amber-600 dark:text-amber-400 opacity-70 text-[0.7em] font-amiri align-middle">
-                            ۝{t.text}
+                            {/* One string, so Amiri can draw the number inside the ornament */}
+                            {`۝${t.text.trim()}`}
                         </span>
                     );
                 }

@@ -182,7 +182,7 @@ export default function Quiz() {
                             <CardContent className="p-8 space-y-6">
                                 {mode === "verse_surah" && "arabic" in q && (
                                     <>
-                                        <p className="font-amiri text-3xl leading-loose text-slate-900 dark:text-slate-100 text-right" dir="rtl">
+                                        <p className="font-amiri text-3xl leading-[2.5] text-slate-900 dark:text-slate-100 text-right" dir="rtl">
                                             {(q as VerseQ).arabic}
                                         </p>
                                         <p className="text-sm text-slate-600 dark:text-slate-400 italic">{(q as VerseQ).english}</p>

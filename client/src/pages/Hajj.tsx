@@ -90,7 +90,7 @@ function StepCard({ step }: { step: HajjStep }) {
                         <div className="flex items-start justify-between gap-3 flex-wrap">
                             <h3 className="font-semibold text-slate-900 dark:text-white">{step.name}</h3>
                             {step.arabic && (
-                                <span className="font-amiri text-xl text-emerald-800 dark:text-emerald-300 leading-none">
+                                <span className="font-amiri text-xl text-emerald-800 dark:text-emerald-300">
                                     {step.arabic}
                                 </span>
                             )}
@@ -117,7 +117,7 @@ function StepCard({ step }: { step: HajjStep }) {
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                             Du'a
                         </p>
-                        <p className="font-amiri text-xl md:text-2xl text-right leading-[2.2] text-slate-900 dark:text-white" dir="rtl">
+                        <p className="font-amiri text-xl md:text-2xl text-right leading-[2.5] text-slate-900 dark:text-white" dir="rtl">
                             {step.dua.arabic}
                         </p>
                         {step.dua.translit && (

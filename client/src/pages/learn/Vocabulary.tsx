@@ -141,7 +141,7 @@ function BrowseMode({
                             <p className="text-sm text-slate-700 dark:text-slate-300">{w.meaning}</p>
                             <div className="flex items-center justify-between gap-2 text-[10px] pt-1 border-t border-slate-100 dark:border-slate-800">
                                 <span className="text-slate-400">
-                                    {w.root && <>Root: <span className="font-amiri text-sm text-emerald-700 dark:text-emerald-400" dir="rtl">{w.root}</span></>}
+                                    {w.root && <>Root: <span className="font-amiri text-base text-emerald-700 dark:text-emerald-400" dir="rtl">{w.root}</span></>}
                                 </span>
                                 {w.exampleVerse && (
                                     <Link

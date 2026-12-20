@@ -164,7 +164,7 @@ export default function Hadith() {
                                         <CardTitle className="hidden text-xl font-bold text-slate-900 dark:text-white mt-3 md:block">
                                             {c.name}
                                         </CardTitle>
-                                        <p className="font-amiri text-xl leading-snug text-emerald-700 dark:text-emerald-400" dir="rtl" lang="ar">
+                                        <p className="font-amiri text-2xl text-emerald-700 dark:text-emerald-400" dir="rtl" lang="ar">
                                             {c.arabic}
                                         </p>
                                     </CardHeader>

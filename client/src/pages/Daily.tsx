@@ -182,7 +182,7 @@ function TodayHabitDashboard() {
                             Share verse
                         </Link>
                     </div>
-                    <p className="mt-5 text-right font-amiri text-3xl leading-loose text-emerald-100" dir="rtl">{verse.arabic}</p>
+                    <p className="mt-5 text-right font-amiri text-3xl leading-[2.5] text-emerald-100" dir="rtl">{verse.arabic}</p>
                     <p className="mt-2 text-sm leading-7 text-slate-200">"{verse.text}" <span className="text-emerald-200">Quran {verse.key}</span></p>
                 </div>
                 <div className="grid gap-3 p-4 md:grid-cols-3">
