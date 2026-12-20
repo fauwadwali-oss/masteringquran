@@ -7,4 +7,12 @@
     <string name="widget_name">Verse of the Day</string>
     <string name="widget_description">A verse of the Quran in Arabic and English, new each day.</string>
     <string name="widget_continue">Continue reading</string>
+    <string name="widget_prayer_name">Next prayer</string>
+    <string name="widget_prayer_description">The next prayer for your city and the time left.</string>
+    <string name="widget_reading_name">Today\'s reading</string>
+    <string name="widget_reading_description">Your portion for this prayer. Tap to open it.</string>
+    <string name="widget_next">%1$s %2$s</string>
+    <string name="widget_city">Open the app and choose your city</string>
+    <string name="widget_refresh">Open the app to refresh the times</string>
+    <string name="widget_pace">Open the app to choose how much to read after each prayer</string>
 </resources>

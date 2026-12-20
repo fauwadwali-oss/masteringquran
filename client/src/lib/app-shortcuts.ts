@@ -16,8 +16,18 @@ function continuePath(): string {
     }
 }
 
+const PAGES: Record<string, string> = {
+    today: "/",
+    "prayer-times": "/prayer-times",
+    listen: "/playlists",
+    praying: "/praying",
+    "praying-setup": "/praying?setup=1",
+};
+
 /** The in-app path for a widget link, or null when the link is anything else. */
 export function appShortcutPath(url: string): string | null {
+    const page = /^masteringquran:\/\/open\/([a-z-]+)\/?$/.exec(url)?.[1] ?? "";
+    if (isAppShell && Object.hasOwn(PAGES, page)) return PAGES[page];
     if (/^masteringquran:\/\/open\/continue\/?$/.test(url)) {
         if (isAppShell) return continuePath();
         let last = 1;

@@ -14,7 +14,7 @@ const START: VerseRef = { surah: 1, ayah: 1 };
 const PACE_LABELS: Record<string, string> = { verses: "A few verses", "1": "1 page", "2": "2 pages", "4": "4 pages" };
 
 /** "18 April", with the year when it is far off. */
-function finishText(date: Date, now = new Date()) {
+export function finishText(date: Date, now = new Date()) {
     const far = date.getTime() - now.getTime() > 330 * 86_400_000;
     return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", ...(far ? { year: "numeric" } : {}) });
 }
@@ -46,6 +46,8 @@ export default function PaceChoice() {
     const save = () => {
         setPlan({ pace, prayers, next, done: plan?.done ?? [], ...(plan?.day ? { day: plan.day } : {}), ...(from === "keep" && pace === plan?.pace && plan.at ? { at: plan.at } : {}) });
         navigate("/", { replace: true });
+        // On the first open this screen already sits at "/", so nothing else moves the page back up.
+        window.scrollTo({ top: 0, behavior: "instant" });
     };
     useScreenBars("dark");
     const skip = () => {

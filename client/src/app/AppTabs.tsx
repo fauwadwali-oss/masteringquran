@@ -53,8 +53,9 @@ export default function AppTabs() {
 
     if (rail) {
         return (
-            <nav aria-label="Main" className="app-tabs fixed right-0 top-[calc(env(safe-area-inset-top)+10rem)] z-40 flex w-[env(safe-area-inset-right)] flex-col">
-                {links}
+            <nav aria-label="Main" className="app-tabs pointer-events-none fixed bottom-[env(safe-area-inset-bottom)] right-0 top-[calc(env(safe-area-inset-top)+172px)] z-40 flex w-[env(safe-area-inset-right)] flex-col overflow-y-auto pr-3">
+                {/* Centred in the space under the clock and Wi-Fi. Auto margins never push the first tab up into them. */}
+                <div className="pointer-events-auto my-auto flex flex-col">{links}</div>
             </nav>
         );
     }

@@ -23,6 +23,10 @@ const AppQuran = lazy(() => import("./app/AppQuran"));
 const AppReader = lazy(() => import("./app/AppReader"));
 const AppMore = lazy(() => import("./app/AppMore"));
 const PaceChoice = lazy(() => import("./app/PaceChoice"));
+const AppAccount = lazy(() => import("./app/AppAccount"));
+const AppListen = lazy(() => import("./app/AppListen"));
+const AppPraying = lazy(() => import("./app/AppPraying"));
+const AppCredits = lazy(() => import("./app/AppCredits"));
 
 const Home = lazy(() => import("./pages/Home"));
 const Quran = lazy(() => import("./pages/Quran"));
@@ -152,7 +156,7 @@ function App() {
                       <Route path="/notes" element={<Notes />} />
                       <Route path="/memorize" element={<Memorize />} />
                       <Route path="/plans" element={<Plans />} />
-                      <Route path="/playlists" element={<Playlists />} />
+                      <Route path="/playlists" element={isAppShell ? <AppListen /> : <Playlists />} />
                       <Route path="/quiz" element={<Quiz />} />
                       <Route path="/flashcards" element={<Flashcards />} />
                       <Route path="/prophets" element={<Prophets />} />
@@ -161,7 +165,10 @@ function App() {
                       <Route path="/hajj" element={<HajjPage />} />
                       <Route path="/share" element={<Share />} />
                       <Route path="/daily" element={<Daily />} />
-                      <Route path="/account" element={<Account />} />
+                      <Route path="/account" element={isAppShell ? <AppAccount /> : <Account />} />
+                      {isAppShell && <Route path="/account/delete" element={<Account />} />}
+                      {isAppShell && <Route path="/praying" element={<AppPraying />} />}
+                      {isAppShell && <Route path="/credits" element={<AppCredits />} />}
                       <Route path="/zakat" element={<Zakat />} />
                       <Route path="/learn-arabic" element={<LearnArabic />} />
                       <Route path="/learn-arabic/letters" element={<LearnLetters />} />

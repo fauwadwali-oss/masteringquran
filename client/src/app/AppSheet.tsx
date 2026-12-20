@@ -38,7 +38,8 @@ export default function AppSheet({ open, onClose, title, children, tall }: AppSh
                         (e.currentTarget as HTMLElement | null)?.focus();
                     }}
                     className={cn(
-                        "app-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-[1.75rem] bg-[var(--app-card)] text-[var(--app-ink)] outline-none",
+                        // Beside the iPhone Duo's clock and camera column, never under it.
+                        "app-sheet fixed bottom-0 left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] z-50 mx-auto flex max-h-[88dvh] max-w-xl flex-col rounded-t-[1.75rem] bg-[var(--app-card)] text-[var(--app-ink)] outline-none",
                         tall && "h-[88dvh]",
                     )}
                 >

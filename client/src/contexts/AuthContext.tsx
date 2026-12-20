@@ -40,7 +40,8 @@ interface AuthContextValue {
     resendConfirmation: (email: string) => Promise<AuthResult>;
     sendPasswordReset: (email: string) => Promise<AuthResult>;
     updatePassword: (password: string) => Promise<AuthResult>;
-    signOut: () => Promise<void>;
+    /** False when the server could not be reached, so the person is still signed in. */
+    signOut: () => Promise<boolean>;
     /** Permanently deletes the signed-in account and its data. */
     deleteAccount: () => Promise<AuthResult & { appleStillLinked?: boolean }>;
 }
@@ -369,12 +370,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: null, userId: data.user?.id };
     };
 
-    const signOut = async (): Promise<void> => {
-        if (!configured) return;
+    const signOut = async (): Promise<boolean> => {
+        if (!configured) return true;
         const { supabase } = await import("@/lib/supabase");
         trackAuth("sign_out", { user_id: session?.user.id });
-        await supabase.auth.signOut();
+        const { error } = await supabase.auth.signOut();
+        if (error) return false;
         setRecoveryPending(false);
+        return true;
     };
 
     const deleteAccount = async (): Promise<AuthResult & { appleStillLinked?: boolean }> => {

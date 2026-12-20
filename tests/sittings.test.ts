@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PAGE_STARTS } from "@/lib/mushaf-pages";
 import { defaultSettings, type Place } from "@/lib/prayer";
-import { currentPortion, doneOn, finishEstimate, finishPortion, finishSitting, followingPortion, nextSitting, openSitting, pageOf, parsePlan, portionDetail, portionFrom, portionTitle, reachVerse, sittingDay, verseFromGlobal, type SittingPlan } from "@/lib/sittings";
+import { currentPortion, doneOn, finishEstimate, finishPortion, finishSitting, followingPortion, nextSitting, openSitting, paceSummary, pageOf, parsePlan, portionDetail, portionFrom, portionTitle, reachVerse, sittingDay, verseFromGlobal, type SittingPlan } from "@/lib/sittings";
 import { skyFor, sunAltitude } from "@/lib/sky";
 
 const houston: Place = { name: "Houston", region: "Texas", countryCode: "US", latitude: 29.7604, longitude: -95.3698, timeZone: "America/Chicago" };
@@ -129,5 +129,13 @@ describe("finishing a portion left open", () => {
     it("uses the prayer that has since come in when none was open", () => {
         const r = finishSitting({ ...plan, done: [] }, { day: "2026-12-19", prayer: null }, { day: "2026-12-19", prayer: "fajr" });
         expect(doneOn(r.plan, "2026-12-19")).toEqual(["fajr"]);
+    });
+});
+
+describe("paceSummary", () => {
+    it("names the amount and how often", () => {
+        expect(paceSummary(plan())).toBe("1 page after each of 5 prayers");
+        expect(paceSummary(plan({ pace: 2, prayers: ["fajr", "isha"] }))).toBe("2 pages after each of 2 prayers");
+        expect(paceSummary(plan({ pace: "verses", prayers: ["isha"] }))).toBe("A few verses after one prayer");
     });
 });

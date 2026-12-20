@@ -1,26 +1,23 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-    BookOpenText, Bookmark, Calculator, CalendarDays, ChevronRight, CircleHelp, Compass, Gauge, HandHeart, Heart, Info, Landmark, Layers,
+    Award, BellOff, BookOpenText, Bookmark, Calculator, CalendarDays, ChevronRight, CircleHelp, Compass, Gauge, HandHeart, Heart, Info, Landmark, Layers,
     Library, LifeBuoy, ListChecks, Lock, MapPinned, MessageCircle, Moon, NotebookPen, Quote, Scale, ScrollText, Search, Share2, Sparkles,
     SunMedium, Target, User, Users, Clock, type LucideIcon,
 } from "lucide-react";
-import LoginModal from "@/components/LoginModal";
 import { TabTitle } from "@/app/parts";
-import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useUserPreferences, type FontSize } from "@/components/UserPreferences";
 import { cn } from "@/lib/utils";
 
 type Item = [LucideIcon, string, string];
 export const MORE_GROUPS: [string, Item[]][] = [
-    ["Daily", [[Clock, "Prayer times", "/prayer-times"], [Compass, "Qibla", "/qibla"], [SunMedium, "Adhkar", "/adhkar"], [HandHeart, "Duas", "/duas"], [Moon, "Ramadan", "/ramadan"], [CalendarDays, "Calendar", "/calendar"], [Quote, "Daily verse", "/daily"]]],
+    ["Daily", [[Clock, "Prayer times", "/prayer-times"], [BellOff, "Praying now", "/praying"], [Compass, "Qibla", "/qibla"], [SunMedium, "Adhkar", "/adhkar"], [HandHeart, "Duas", "/duas"], [Moon, "Ramadan", "/ramadan"], [CalendarDays, "Calendar", "/calendar"], [Quote, "Daily verse", "/daily"]]],
     ["Study", [[Library, "Hadith", "/hadith"], [MessageCircle, "Ask Wali", "/ask"], [Sparkles, "99 Names", "/names"], [Layers, "Topics", "/topics"], [Users, "Prophets", "/prophets"], [Landmark, "Seerah", "/seerah"], [BookOpenText, "Glossary", "/glossary"]]],
     ["My practice", [[Gauge, "Reading pace", "/pace"], [Target, "Memorize", "/memorize"], [ListChecks, "Plans", "/plans"], [Bookmark, "Bookmarks", "/bookmarks"], [NotebookPen, "Notes", "/notes"], [CircleHelp, "Quiz", "/quiz"], [Layers, "Flashcards", "/flashcards"]]],
     ["Tools", [[Calculator, "Zakat", "/zakat"], [MapPinned, "Hajj guide", "/hajj"], [Share2, "Share a verse", "/share"]]],
 ];
 export const MORE_ROWS: Item[] = [
-    [Info, "About", "/about"], [CircleHelp, "Questions", "/faq"], [LifeBuoy, "Support", "/support"], [ScrollText, "Sources", "/sources"],
+    [Info, "About", "/about"], [CircleHelp, "Questions", "/faq"], [LifeBuoy, "Support", "/support"], [Award, "Credits", "/credits"], [ScrollText, "Sources", "/sources"],
     [Lock, "Privacy", "/privacy"], [Scale, "Terms", "/terms"], [Heart, "In loving memory", "/in-loving-memory"],
 ];
 const SIZES: [FontSize, string][] = [["sm", "Small"], ["md", "Normal"], ["lg", "Large"], ["xl", "Largest"]];
@@ -43,17 +40,8 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 const row = "flex min-h-[3.25rem] w-full items-center gap-3.5 border-b border-[var(--app-line)] text-left last:border-0";
 
 export default function AppMore() {
-    const { user } = useAuth();
     const { theme, toggleTheme } = useTheme();
     const { fontSize, setFontSize } = useUserPreferences();
-    const [loginOpen, setLoginOpen] = useState(false);
-    const account = (
-        <>
-            <User className="h-5 w-5 text-[var(--app-accent)]" strokeWidth={1.8} />
-            <span className="min-w-0 flex-1">{user ? "Account" : "Sign in"}</span>
-            <ChevronRight className="h-5 w-5 text-[var(--app-muted)]" />
-        </>
-    );
 
     return (
         <div className="mx-auto max-w-xl px-5 pb-8">
@@ -83,7 +71,11 @@ export default function AppMore() {
             </section>
 
             <section className="mt-3">
-                {user ? <Link to="/account" className={row}>{account}</Link> : <button type="button" onClick={() => setLoginOpen(true)} className={row}>{account}</button>}
+                <Link to="/account" className={row}>
+                    <User className="h-5 w-5 text-[var(--app-accent)]" strokeWidth={1.8} />
+                    <span className="min-w-0 flex-1">Account</span>
+                    <ChevronRight className="h-5 w-5 text-[var(--app-muted)]" />
+                </Link>
                 {MORE_ROWS.map(([Icon, label, to]) => (
                     <Link key={to} to={to} className={row}>
                         <Icon className="h-5 w-5 text-[var(--app-accent)]" strokeWidth={1.8} />
@@ -92,7 +84,6 @@ export default function AppMore() {
                     </Link>
                 ))}
             </section>
-            <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
         </div>
     );
 }

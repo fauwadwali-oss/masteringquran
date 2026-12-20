@@ -82,7 +82,7 @@ export function ReciterPicker({ value, onChange, className }: { value: string; o
                                     </span>
                                     <span className="min-w-0 flex-1">
                                         <span className="block font-medium text-slate-900 dark:text-slate-100">{r.name}</span>
-                                        <span className="block font-amiri text-base text-slate-500 dark:text-slate-400" lang="ar">{r.arabicName}</span>
+                                        <span className="block font-amiri text-base text-slate-500 dark:text-slate-400" lang="ar">{r.arabicName.replace(/\s*\(.*\)$/, "")}</span>
                                         {reciterBadges(r).length > 0 && (
                                             <span className="mt-1 flex flex-wrap gap-1">
                                                 {reciterBadges(r).map((b) => (

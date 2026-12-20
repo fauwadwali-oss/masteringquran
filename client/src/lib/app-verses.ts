@@ -2,8 +2,8 @@
 // connection. Quran Foundation asks that saved text be refreshed within 7 days, so older copies
 // are deleted rather than shown.
 import { fetchAllVerses } from "@/lib/fetch-verses";
-import { verseAudioId } from "@/lib/reciters";
-import { currentPortion, finishPortion, type Portion, type SittingPlan } from "@/lib/sittings";
+import { DEFAULT_RECITER, verseAudioId } from "@/lib/reciters";
+import { currentPortion, finishPortion, pageOf, type Portion, type SittingPlan, type VerseRef } from "@/lib/sittings";
 import { globalAyahNumber } from "@/lib/surah-list";
 
 export interface AppWord {
@@ -157,6 +157,25 @@ export async function loadPortion(portion: Portion, options: VerseOptions): Prom
 /** A whole surah, juz, page and so on. */
 export const loadSection = (section: Section, options: VerseOptions): Promise<AppVerse[]> =>
     section.kind === "page" ? loadPage(section.number, options) : fetchSection(section, options);
+
+const recent = new Map<string, Promise<AppVerse[]>>();
+/** One verse for the player. Uses a page already kept on the phone, but saves nothing new. */
+export async function loadVerseText(verse: VerseRef, translation: string): Promise<AppVerse> {
+    const page = pageOf(verse);
+    const options = { reciter: DEFAULT_RECITER, translation, second: "" };
+    const key = `${page}|${translation}`;
+    let verses = recent.get(key);
+    if (!verses) {
+        const kept = Object.entries(readSaved()).find(([id]) => id.startsWith(`${page}|${translation}|`));
+        verses = kept ? Promise.resolve(kept[1].verses) : fetchSection({ kind: "page", number: page }, options);
+        recent.set(key, verses);
+        if (recent.size > 8) recent.delete(recent.keys().next().value!);
+        verses.catch(() => recent.delete(key));
+    }
+    const found = (await verses).find((v) => v.surah === verse.surah && v.ayah === verse.ayah);
+    if (!found) throw new Error("No verse");
+    return found;
+}
 
 /** Saves the coming day's portions and drops pages already passed or over 7 days old. Safe to call often. */
 export async function keepPortionsReady(plan: SittingPlan, options: VerseOptions): Promise<void> {

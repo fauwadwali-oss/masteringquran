@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Compass, HandHeart, Headphones, BookOpen, MessageCircle, Moon, Play, Search, Sun, User, type LucideIcon } from "lucide-react";
+import { BellOff, Compass, HandHeart, Headphones, BookOpen, MessageCircle, Moon, Play, Search, Sun, User, type LucideIcon } from "lucide-react";
 import AppSheet from "@/app/AppSheet";
+import DayCard from "@/app/DayCard";
 import PaceChoice from "@/app/PaceChoice";
 import SkyScene, { skyNow } from "@/app/SkyScene";
-import { IconButton, IconLink, primaryButton, softButton } from "@/app/parts";
+import { IconLink, primaryButton, softButton } from "@/app/parts";
 import { useSittings } from "@/app/useSittings";
 import LocationPicker from "@/components/LocationPicker";
-import LoginModal from "@/components/LoginModal";
-import { useAuth } from "@/contexts/AuthContext";
 import { hijriDate } from "@/lib/hijri";
 import { PRAYER_LABELS, addDays, formatTime, timesFor, type Place, type PrayerSettings } from "@/lib/prayer";
 import { SITTING_PRAYERS, currentPortion, loadReadingPlace, portionDetail, portionTitle, type SittingDay } from "@/lib/sittings";
@@ -42,6 +41,7 @@ export function nextTime(day: SittingDay, place: Place, settings: PrayerSettings
     return { label: "Fajr is", at: timesFor(place, settings, addDays([y, m, d], 1)).fajr };
 }
 
+const PRAYING: [LucideIcon, string, string] = [BellOff, "Praying now", "/praying?start=1"];
 const SHORTCUTS: Record<"morning" | "noon" | "evening" | "night", [LucideIcon, string, string][]> = {
     morning: [[Sun, "Morning adhkar", "/adhkar?routine=morning"], [HandHeart, "Duas", "/duas"]],
     noon: [[HandHeart, "Duas", "/duas"], [Compass, "Qibla", "/qibla"], [MessageCircle, "Ask Wali", "/ask"]],
@@ -50,10 +50,8 @@ const SHORTCUTS: Record<"morning" | "noon" | "evening" | "night", [LucideIcon, s
 };
 
 export default function AppHome() {
-    const { user } = useAuth();
     const { plan, place, setPlace, settings, now, day, done, open, upcoming, complete } = useSittings();
     const [cityOpen, setCityOpen] = useState(false);
-    const [loginOpen, setLoginOpen] = useState(false);
 
     if (!plan && !paceSkipped()) return <PaceChoice />;
 
@@ -81,7 +79,7 @@ export default function AppHome() {
                             <span className="sr-only">, change city</span>
                         </button>
                         <IconLink icon={Search} label="Search" to="/search" />
-                        {user ? <IconLink icon={User} label="Account" to="/account" /> : <IconButton icon={User} label="Sign in" onClick={() => setLoginOpen(true)} />}
+                        <IconLink icon={User} label="Account" to="/account" />
                     </div>
                     <div className="px-5">
                         <h1 className="text-[clamp(1.6rem,8.6vw,2.2rem)] font-normal leading-[1.1]">
@@ -107,7 +105,6 @@ export default function AppHome() {
                                 <span key={p} className={cn("flex min-w-0 flex-1 flex-col items-center text-[0.82rem] leading-snug", isNext ? "font-bold" : "font-medium text-[var(--app-muted)]")}>
                                     <span>{PRAYER_LABELS[p]}</span>
                                     <span className="text-[0.9rem]">{clock(day.times[p])}</span>
-                                    <span className="mt-0.5 h-4 text-[var(--app-accent)]">{done.includes(p) && <Check className="h-4 w-4" aria-label="read" />}</span>
                                 </span>
                             );
                         })}
@@ -118,20 +115,15 @@ export default function AppHome() {
                     <ReadingCard plan={plan} open={open} upcoming={upcoming} complete={finished} bedtime={bedtime} hasTimes={day !== null} />
 
                     <div className="flex flex-wrap gap-2.5">
-                        {SHORTCUTS[part].map(([Icon, label, to]) => (
-                            <Link key={to} to={to} className="flex min-h-[3.1rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-[var(--app-soft)] px-3 text-[0.95rem] font-semibold text-[var(--app-deep)]">
+                        {[PRAYING, ...SHORTCUTS[part]].map(([Icon, label, to]) => (
+                            <Link key={to} to={to} className="flex min-h-[3.1rem] flex-auto items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-[var(--app-soft)] px-3 text-[0.95rem] font-semibold text-[var(--app-deep)]">
                                 <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} />
                                 {label}
                             </Link>
                         ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 text-[0.9rem] text-[var(--app-muted)]">
-                        <span>{plan ? `Today: ${done.length} of ${plan.prayers.length} ${plan.prayers.length === 1 ? "portion" : "portions"}` : "Read at your own pace"}</span>
-                        <Link to="/pace" className="inline-flex min-h-11 items-center font-semibold text-[var(--app-accent)]">
-                            {plan ? "Change pace" : "Choose a daily pace"}
-                        </Link>
-                    </div>
+                    <DayCard plan={plan} done={done} open={open} upcoming={upcoming} now={now} />
                 </div>
             </div>
 
@@ -143,7 +135,6 @@ export default function AppHome() {
                     }}
                 />
             </AppSheet>
-            <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
         </div>
     );
 }
@@ -165,16 +156,16 @@ function ReadingCard({ plan, open, upcoming, complete, bedtime, hasTimes }: { pl
         title = at ? `${getSurah(at.surah)?.englishName}, verse ${at.ayah}` : "Read the Quran";
         detail = at ? "Your place is saved on this phone" : "Choose any surah, juz or page";
         actions = (
-            <Link to={at ? `/quran/${at.surah}/${at.ayah}` : "/quran"} className={cn(primaryButton, "flex-1")}>
+            <Link to={at ? `/quran/${at.surah}/${at.ayah}` : "/quran"} className={cn(primaryButton, "flex-auto")}>
                 {at ? "Continue" : "Open the Quran"}
             </Link>
         );
     } else if (complete && !bedtime) {
-        kicker = "All read for today";
+        kicker = "That’s today’s reading";
         title = `Next, ${portionTitle(currentPortion(plan))}`;
         detail = "It is ready whenever you are";
         actions = (
-            <Link to="/read" className={cn(softButton, "flex-1")}>
+            <Link to="/read" className={cn(softButton, "flex-auto")}>
                 Keep reading
             </Link>
         );
@@ -183,7 +174,7 @@ function ReadingCard({ plan, open, upcoming, complete, bedtime, hasTimes }: { pl
         title = "Adhkar for the night";
         detail = "Said one at a time, each with its source";
         actions = (
-            <Link to="/adhkar?routine=sleep" className={cn(primaryButton, "flex-1")}>
+            <Link to="/adhkar?routine=sleep" className={cn(primaryButton, "flex-auto")}>
                 Begin
             </Link>
         );
@@ -194,7 +185,7 @@ function ReadingCard({ plan, open, upcoming, complete, bedtime, hasTimes }: { pl
         detail = plan.at ? `${portionDetail(portion)} · you are at verse ${plan.at.ayah}` : portionDetail(portion);
         actions = (
             <>
-                <Link to="/read" className={cn(open ? primaryButton : softButton, "flex-1")}>
+                <Link to="/read" className={cn(open ? primaryButton : softButton, "flex-auto")}>
                     {plan.at ? "Continue" : open ? "Read" : "Read it now"}
                 </Link>
                 {listen("/read?listen=1")}

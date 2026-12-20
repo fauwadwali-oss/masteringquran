@@ -33,6 +33,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Called when the application is about to terminate. Save data if appropriate. See also applicationDidEnterBackground:.
     }
 
+    // Recitations that finished downloading while the app was closed.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        guard identifier == AudioDownloads.sessionId else {
+            completionHandler()
+            return
+        }
+        AudioDownloads.shared.backgroundDone = completionHandler
+        AudioDownloads.shared.wake()
+    }
+
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         // Deep links and universal links are handled in SceneDelegate
         return UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)

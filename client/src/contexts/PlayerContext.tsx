@@ -12,6 +12,9 @@ import {
     type NowPlayingHandler,
 } from "@/lib/now-playing";
 import { chapterAudioId, DEFAULT_RECITER, reciterName, RECITERS, verseAudioId } from "@/lib/reciters";
+import { isAppShell } from "@/lib/app-shell";
+import { savedSurah } from "@/lib/downloads";
+import { SPEEDS, fetchSurahAudio, rangeBounds, saveListenPlace, timingAt, type ListenPlace, type VerseRange, type VerseTiming } from "@/lib/surah-audio";
 import { getSurah, type SurahInfo } from "@/lib/surah-list";
 import {
     buildOrder,
@@ -44,7 +47,14 @@ interface Segment {
     ayah?: number;
     /** Verses picked in the reader can span surahs (juz, page). */
     surah?: number;
+    /** Verse times inside a whole-surah file (the apps only). */
+    timings?: VerseTiming[];
+    /** Played from a file saved on the phone. */
+    saved?: boolean;
 }
+
+/** When to stop by itself: at a time, or when this surah ends. */
+export type SleepTimer = { at: number } | "surah" | null;
 
 /** A playlist, one whole surah, or the verses open in the reader. */
 export type PlayerSource = "playlist" | "surah" | "verses";
@@ -86,6 +96,8 @@ export interface NowPlaying {
     /** Set in the verse-by-verse modes. */
     ayah?: number;
     kind: Segment["kind"];
+    timings: VerseTiming[];
+    saved: boolean;
 }
 
 interface PlayerContextValue {
@@ -105,7 +117,18 @@ interface PlayerContextValue {
     nowPlaying: NowPlaying | null;
     audio: HTMLAudioElement | null;
     playPlaylist: (playlist: Playlist, startIndex?: number) => void;
-    playSurah: (surah: number) => void;
+    /** Plays one surah. With `goOn`, the surahs after it follow. */
+    playSurah: (surah: number, options?: { goOn?: boolean }) => void;
+    /** Goes back to where the listener stopped. */
+    resume: (place: ListenPlace) => void;
+    speed: number;
+    setSpeed: (speed: number) => void;
+    sleep: SleepTimer;
+    setSleep: (timer: SleepTimer) => void;
+    /** Verses of the current surah to repeat, or null. */
+    range: VerseRange | null;
+    setRange: (range: VerseRange | null) => void;
+    seek: (seconds: number) => void;
     playVerses: (verses: ReaderVerse[], startIndex: number) => void;
     /** Whether reader verses run on to the next one. */
     continuous: boolean;
@@ -131,9 +154,10 @@ function readSettings() {
             reciter: RECITERS.some((r) => r.id === s.reciter) ? (s.reciter as string) : DEFAULT_RECITER,
             repeat: (["off", "all", "one"].includes(s.repeat) ? s.repeat : "off") as RepeatMode,
             shuffle: s.shuffle === true,
+            speed: SPEEDS.includes(s.speed) ? (s.speed as number) : 1,
         };
     } catch {
-        return { reciter: DEFAULT_RECITER, repeat: "off" as RepeatMode, shuffle: false };
+        return { reciter: DEFAULT_RECITER, repeat: "off" as RepeatMode, shuffle: false, speed: 1 };
     }
 }
 
@@ -141,14 +165,26 @@ const normalizeAudioUrl = (url: string) =>
     url.startsWith("http") ? url : url.startsWith("//") ? `https:${url}` : `https://verses.quran.com/${url}`;
 
 const segmentCache = new Map<string, Segment[]>();
+/** Saved files that would not play this session: the online copy is used instead. */
+const brokenFiles = new Set<string>();
+/** Playlists made before signing in are kept on the phone under this name. */
+const GUEST = "guest";
 
 async function fetchSegments(surah: number, mode: ListenMode, reciter: string, voice: TranslationVoice): Promise<Segment[]> {
+    // A file saved on the phone always comes first, so it plays without a connection.
+    if (mode === "arabic" && !brokenFiles.has(`${reciter}-${surah}`)) {
+        const saved = await savedSurah(reciter, surah);
+        if (saved) return [{ url: saved.url, kind: "arabic", timings: saved.timings, saved: true }];
+    }
     const key = `${surah}|${mode}|${reciter}|${voice}`;
     const cached = segmentCache.get(key);
     if (cached) return cached;
 
     let segments: Segment[];
-    if (mode === "arabic") {
+    if (mode === "arabic" && isAppShell) {
+        const { url, timings } = await fetchSurahAudio(reciter, surah);
+        segments = [{ url, kind: "arabic", timings }];
+    } else if (mode === "arabic") {
         const r = await fetch(`https://api.quran.com/api/v4/chapter_recitations/${chapterAudioId(reciter)}/${surah}`);
         if (!r.ok) throw new Error(`chapter audio ${r.status}`);
         const url = (await r.json())?.audio_file?.audio_url;
@@ -199,6 +235,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     /** Uploads unsaved changes and pending deletes. Failures are retried on the next change or load. */
     const flush = useCallback((uid: string) => {
+        if (uid === GUEST) return;
         syncChain.current = syncChain.current.then(async () => {
             if (activeUser.current !== uid) return;
             const pending = playlistsRef.current.filter((p) => !p.synced);
@@ -218,14 +255,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, [commit]);
 
     useEffect(() => {
-        activeUser.current = userId;
+        activeUser.current = userId ?? (isAppShell ? GUEST : null);
         playlistsRef.current = [];
         setPlaylistsState([]);
         setPlaylistsReady(false);
-        if (!userId) return;
-        const uid = userId;
-        commit(uid, loadPlaylists(uid));
+        const uid = activeUser.current;
+        if (!uid) return;
+        // Playlists made on this phone before signing in move into the account.
+        const made = userId && isAppShell ? loadPlaylists(GUEST) : [];
+        commit(uid, [...loadPlaylists(uid), ...made.map((p) => ({ ...p, synced: false }))]);
+        if (made.length) savePlaylists(GUEST, []);
         setPlaylistsReady(true);
+        if (uid === GUEST) return;
         syncChain.current = syncChain.current.then(async () => {
             if (activeUser.current !== uid) return;
             try {
@@ -254,7 +295,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const after = fn(before);
         if (after === before) return;
         const { list, removed } = applyEdit(before, after);
-        if (removed.length) saveDeleted(uid, Array.from(new Set([...loadDeleted(uid), ...removed])));
+        if (removed.length && uid !== GUEST) saveDeleted(uid, Array.from(new Set([...loadDeleted(uid), ...removed])));
         commit(uid, list);
         flush(uid);
     }, [commit, flush]);
@@ -306,6 +347,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // Holds the next file so a locked phone never waits on the network between verses.
     const preloader = useRef<HTMLAudioElement | null>(null);
 
+    const [sleep, setSleepState] = useState<SleepTimer>(null);
+    const sleepRef = useRef<SleepTimer>(null);
+    /** Set once the sleep time has passed: where the verse being recited ends (ms). */
+    const sleepStop = useRef<number | null>(null);
+    const setSleep = useCallback((timer: SleepTimer) => {
+        sleepRef.current = timer;
+        sleepStop.current = null;
+        setSleepState(timer);
+    }, []);
+    const [range, setRangeState] = useState<VerseRange | null>(null);
+    const rangeRef = useRef<VerseRange | null>(null);
+    const setRangeOnly = useCallback((next: VerseRange | null) => {
+        rangeRef.current = next;
+        setRangeState(next);
+    }, []);
+    /** Where to start once the next file is ready: seconds, or a verse when the reciter has changed. */
+    const startAt = useRef<{ seconds?: number; ayah?: number } | null>(null);
+
     const publish = useCallback(() => {
         const s = session.current;
         if (!s) {
@@ -326,6 +385,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             total: s.order.length,
             ayah: segment?.ayah,
             kind: segment?.kind ?? (s.mode === "translation" ? "translation" : "arabic"),
+            timings: segment?.timings ?? [],
+            saved: segment?.saved === true,
         });
     }, []);
 
@@ -341,7 +402,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             if (preloader.current.src !== upcoming.url) preloader.current.src = upcoming.url;
             return;
         }
-        if (s.source !== "playlist") return;
+        if (s.source === "verses" || s.order.length < 2) return;
         const pos = nextPosition(s.pos, s.order.length, settingsRef.current.repeat);
         if (pos === null || pos === s.pos) return;
         void fetchSegments(s.surahs[s.order[pos]], s.mode, s.reciter, s.voice).catch(() => undefined);
@@ -352,9 +413,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const el = audioRef.current;
         if (!s || !el || !s.segments[index]) return;
         s.seg = index;
+        sleepStop.current = null;
         const gen = ++playGen.current;
         wantPlay.current = true;
         el.src = s.segments[index].url;
+        // A new source goes back to the default speed.
+        el.defaultPlaybackRate = settingsRef.current.speed;
+        el.playbackRate = settingsRef.current.speed;
         claimAudioFocus("playlist");
         el.play().catch((e) => {
             if (gen === playGen.current && e?.name !== "AbortError") setStatus("paused");
@@ -368,6 +433,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (!s) return;
         const token = ++loadToken.current;
         const surahNumber = s.surahs[s.order[pos]];
+        setRangeOnly(null);
         s.pos = pos;
         s.segments = [];
         s.seg = 0;
@@ -383,8 +449,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             loading.current = false;
             s.segments = segments;
             // Paused while this was loading: stay paused.
-            if (wantPlay.current) playSegment(0);
-            else publish();
+            // Verse-by-verse lists continue at the verse, not inside a file.
+            const from = startAt.current?.ayah && segments[0]?.ayah ? segments.findIndex((x) => x.ayah === startAt.current?.ayah) : 0;
+            if (segments[0]?.ayah) startAt.current = null;
+            if (wantPlay.current) playSegment(Math.max(0, from));
+            else {
+                s.seg = Math.max(0, from);
+                publish();
+            }
         } catch {
             if (token !== loadToken.current) return;
             loading.current = false;
@@ -393,7 +465,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             setNowPlayingState("paused");
             toast.error(`Could not load ${getSurah(surahNumber)?.englishName ?? "this surah"}. Check your connection and try again.`);
         }
-    }, [playSegment, publish]);
+    }, [playSegment, publish, setRangeOnly]);
 
     /** True when the audio element is playing what the session expects, not a leftover source. */
     const isCurrentSource = useCallback(() => {
@@ -405,11 +477,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const handleEnded = useCallback(() => {
         const s = session.current;
         if (!s || !isCurrentSource()) return;
-        if (s.seg + 1 < s.segments.length && (s.source !== "verses" || continuousRef.current)) {
+        const lastSegment = s.seg + 1 >= s.segments.length;
+        const timer = sleepRef.current;
+        if (timer && (timer === "surah" ? lastSegment && s.source !== "verses" : Date.now() >= timer.at)) {
+            setSleep(null);
+            wantPlay.current = false;
+            // What comes next is ready for the next time Play is pressed.
+            if (!lastSegment) s.seg++;
+            else if (s.source !== "verses") {
+                const after = isAppShell ? nextPosition(s.pos, s.order.length, settingsRef.current.repeat) : null;
+                s.seg = 0;
+                if (after !== null && after !== s.pos) {
+                    s.pos = after;
+                    s.segments = [];
+                    setRangeOnly(null);
+                }
+            }
+            setStatus("paused");
+            setNowPlayingState("paused");
+            publish();
+            return;
+        }
+        if (rangeRef.current && s.segments[s.seg].timings?.length) {
+            startAt.current = { ayah: rangeRef.current.from };
+            playSegment(s.seg);
+            return;
+        }
+        if (!lastSegment && (s.source !== "verses" || continuousRef.current)) {
             playSegment(s.seg + 1);
             return;
         }
-        const next = s.source === "playlist" ? nextPosition(s.pos, s.order.length, settingsRef.current.repeat) : null;
+        const next = s.source === "playlist" || (isAppShell && s.source === "surah") ? nextPosition(s.pos, s.order.length, settingsRef.current.repeat) : null;
         if (next === null) {
             wantPlay.current = false;
             setStatus("paused");
@@ -420,10 +518,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         if (next === s.pos) playSegment(0);
         else void loadTrack(next);
-    }, [isCurrentSource, loadTrack, playSegment, publish]);
+    }, [isCurrentSource, loadTrack, playSegment, publish, setRangeOnly, setSleep]);
 
     const playPlaylist = useCallback((playlist: Playlist, startIndex = 0) => {
         if (!playlist.surahs.length) return;
+        startAt.current = null;
         const start = Math.min(Math.max(0, startIndex), playlist.surahs.length - 1);
         const order = buildOrder(playlist.surahs.length, settingsRef.current.shuffle, start);
         session.current = {
@@ -442,14 +541,52 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         void loadTrack(settingsRef.current.shuffle ? 0 : start);
     }, [loadTrack]);
 
-    const playSurah = useCallback((surah: number) => {
+    const playSurah = useCallback((surah: number, { goOn = false }: { goOn?: boolean } = {}) => {
         if (!getSurah(surah)) return;
+        startAt.current = null;
+        const surahs = goOn ? Array.from({ length: 114 }, (_, i) => i + 1) : [surah];
         session.current = {
-            source: "surah", reciter: settingsRef.current.reciter, playlistId: "", playlistName: "Whole surah", surahs: [surah], mode: "arabic", voice: "en",
-            order: [0], pos: 0, segments: [], seg: 0,
+            source: "surah", reciter: settingsRef.current.reciter, playlistId: "", playlistName: goOn ? "All surahs" : "Whole surah", surahs, mode: "arabic", voice: "en",
+            order: surahs.map((_, i) => i), pos: 0, segments: [], seg: 0,
         };
-        void loadTrack(0);
+        void loadTrack(surahs.indexOf(surah));
     }, [loadTrack]);
+
+    const resume = useCallback((place: ListenPlace) => {
+        const list = place.playlistId ? playlistsRef.current.find((p) => p.id === place.playlistId) : undefined;
+        const index = list?.surahs.indexOf(place.surah) ?? -1;
+        if (list && index >= 0) playPlaylist(list, index);
+        else playSurah(place.surah, { goOn: true });
+        // Set after the calls above, which clear it. The file is still loading.
+        const exact = (!list || list.mode === "arabic") && place.reciter === settingsRef.current.reciter;
+        startAt.current = exact ? { seconds: place.at } : { ayah: place.ayah };
+    }, [playPlaylist, playSurah]);
+
+    const seek = useCallback((seconds: number) => {
+        const el = audioRef.current;
+        if (!el || !Number.isFinite(el.duration)) return;
+        sleepStop.current = null;
+        el.currentTime = Math.min(Math.max(0, seconds), Math.max(0, el.duration - 0.2));
+    }, []);
+
+    const setRange = useCallback((next: VerseRange | null) => {
+        setRangeOnly(next);
+        const s = session.current;
+        const el = audioRef.current;
+        const bounds = next && s ? rangeBounds(s.segments[s.seg]?.timings ?? [], next) : null;
+        if (!bounds || !el) return;
+        const now = el.currentTime * 1000;
+        if (now < bounds.start || now >= bounds.end) seek(bounds.start / 1000);
+    }, [seek, setRangeOnly]);
+
+    const setSpeed = useCallback((speed: number) => {
+        setSettings((s) => ({ ...s, speed }));
+        settingsRef.current = { ...settingsRef.current, speed };
+        const el = audioRef.current;
+        if (!el) return;
+        el.defaultPlaybackRate = speed;
+        el.playbackRate = speed;
+    }, []);
 
     const playVerses = useCallback((verses: ReaderVerse[], startIndex: number) => {
         const start = verses[startIndex];
@@ -459,13 +596,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (index < 0) return;
         loadToken.current++;
         loading.current = false;
+        startAt.current = null;
+        setRangeOnly(null);
         session.current = {
             source: "verses", reciter: settingsRef.current.reciter, playlistId: "", playlistName: "Quran reader", surahs: [start.surah], mode: "arabic", voice: "en",
             order: [0], pos: 0, seg: index,
             segments: playable.map((v) => ({ url: v.url, kind: "arabic" as const, ayah: v.ayah, surah: v.surah })),
         };
         playSegment(index);
-    }, [playSegment]);
+    }, [playSegment, setRangeOnly]);
 
     const pause = useCallback(() => {
         wantPlay.current = false;
@@ -509,6 +648,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const next = useCallback(() => {
         const s = session.current;
         if (!s) return;
+        startAt.current = null;
         if (s.source === "verses") {
             if (s.seg + 1 < s.segments.length) playSegment(s.seg + 1);
             return;
@@ -520,6 +660,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const s = session.current;
         const el = audioRef.current;
         if (!s) return;
+        startAt.current = null;
         if (s.source === "verses") {
             playSegment((el?.currentTime ?? 0) > 3 ? s.seg : Math.max(0, s.seg - 1));
             return;
@@ -530,12 +671,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         else void loadTrack(skipBack(s.pos, s.order.length));
     }, [loadTrack, playSegment]);
 
+    const rememberRef = useRef<() => void>(() => undefined);
     const stop = useCallback(() => {
+        rememberRef.current();
         loadToken.current++;
         loading.current = false;
         playGen.current++;
         wantPlay.current = false;
         session.current = null;
+        startAt.current = null;
+        setRangeOnly(null);
+        setSleep(null);
         const el = audioRef.current;
         if (el) {
             el.pause();
@@ -546,7 +692,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setNowPlaying(null);
         setNowPlayingMetadata(null);
         setNowPlayingState("none");
-    }, []);
+    }, [setRangeOnly, setSleep]);
 
     const stopRef = useRef(stop);
     stopRef.current = stop;
@@ -576,16 +722,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         settingsRef.current = { ...settingsRef.current, reciter };
         setSettings((s) => ({ ...s, reciter }));
         // A whole surah starts again with the new voice; paused audio is dropped.
-        if (session.current?.source === "surah") {
-            session.current.reciter = reciter;
-            if (wantPlay.current) void loadTrack(0);
+        if (session.current?.source === "surah" || (isAppShell && session.current?.source === "playlist")) {
+            const playing = session.current;
+            playing.reciter = reciter;
+            // The new voice picks up at the same verse.
+            const at = timingAt(playing.segments[playing.seg]?.timings ?? [], (audioRef.current?.currentTime ?? 0) * 1000);
+            const ayah = playing.segments[playing.seg]?.ayah ?? at?.ayah ?? 1;
+            startAt.current = ayah > 1 ? { ayah } : null;
+            const wanted = wantPlay.current;
+            if (wanted || isAppShell) void loadTrack(playing.pos);
             else stopRef.current();
+            if (!wanted && isAppShell) {
+                wantPlay.current = false;
+                setStatus("paused");
+                setNowPlayingState("paused");
+            }
         } else if (session.current?.source === "verses") stopRef.current();
     }, [loadTrack]);
 
     // Stop when the reader signs out: playlists belong to the account.
+    const lastUser = useRef(userId);
     useEffect(() => {
-        if (!userId && session.current?.source === "playlist") stop();
+        const before = lastUser.current;
+        lastUser.current = userId;
+        if (before && !userId && session.current?.source === "playlist") stop();
     }, [userId, stop]);
 
     // Other audio on the page (a verse, the whole-surah button) pauses the playlist.
@@ -629,6 +789,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const onError = () => {
             const s = session.current;
             if (!s || !isCurrentSource()) return;
+            // A saved file that will not open: play the online copy from the same place.
+            if (s.segments[s.seg].saved) {
+                brokenFiles.add(`${s.reciter}-${s.surahs[s.order[s.pos]]}`);
+                if (el.currentTime > 1) startAt.current = { seconds: el.currentTime };
+                void loadTrack(s.pos);
+                return;
+            }
             // A missing verse file should not stop the whole playlist.
             if (s.segments.length > 1) handleEnded();
             else {
@@ -647,7 +814,82 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             el.removeEventListener("ended", handleEnded);
             el.removeEventListener("error", onError);
         };
-    }, [audio, handleEnded, isCurrentSource]);
+    }, [audio, handleEnded, isCurrentSource, loadTrack]);
+
+    // Start part-way, repeat verses, stop for sleep, and remember the place.
+    useEffect(() => {
+        const el = audioRef.current;
+        if (!el) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let savedAt = 0;
+        const remember = () => {
+            const s = session.current;
+            const segment = s?.segments[s.seg];
+            if (!isAppShell || !s || !segment || s.source === "verses" || !isCurrentSource() || startAt.current) return;
+            savedAt = Date.now();
+            const seconds = el.ended ? 0 : el.currentTime;
+            saveListenPlace({
+                surah: s.surahs[s.order[s.pos]],
+                ayah: segment.ayah ?? timingAt(segment.timings ?? [], seconds * 1000)?.ayah ?? 1,
+                at: s.mode === "arabic" ? seconds : 0,
+                duration: s.mode === "arabic" && Number.isFinite(el.duration) ? el.duration : 0,
+                reciter: s.reciter,
+                ...(s.source === "playlist" ? { playlistId: s.playlistId, playlistName: s.playlistName } : {}),
+            });
+        };
+        rememberRef.current = remember;
+        const onLoaded = () => {
+            const s = session.current;
+            const want = startAt.current;
+            if (!want || !s || !isCurrentSource()) return;
+            startAt.current = null;
+            const seconds = want.ayah ? (s.segments[s.seg].timings?.find((t) => t.ayah === want.ayah)?.from ?? 0) / 1000 : (want.seconds ?? 0);
+            if (seconds > 0 && seconds < el.duration - 1) el.currentTime = seconds;
+        };
+        const check = () => {
+            clearTimeout(timer);
+            const s = session.current;
+            const timings = s?.segments[s.seg]?.timings ?? [];
+            if (!s || el.paused || !isCurrentSource()) return;
+            const now = el.currentTime * 1000;
+            const due: number[] = [];
+
+            // "After this surah" lets a repeated range play on to the end.
+            const bounds = rangeRef.current && sleepRef.current !== "surah" ? rangeBounds(timings, rangeRef.current) : null;
+            if (bounds) {
+                if (now >= bounds.end - 30) el.currentTime = bounds.start / 1000;
+                else due.push(bounds.end - 30);
+            }
+            const sleeping = sleepRef.current;
+            if (sleeping && sleeping !== "surah" && Date.now() >= sleeping.at) {
+                // Always finish the verse.
+                if (sleepStop.current === null) {
+                    const end = timingAt(timings, now)?.to ?? now;
+                    sleepStop.current = timings.length ? end : s.segments.length > 1 ? Infinity : now;
+                }
+                if (now >= sleepStop.current - 30) {
+                    setSleep(null);
+                    wantPlay.current = false;
+                    el.pause();
+                } else if (Number.isFinite(sleepStop.current)) due.push(sleepStop.current - 30);
+            }
+            // timeupdate comes about four times a second, too coarse to stop exactly between two verses.
+            const wait = Math.min(...due) - now;
+            if (wait < 400) timer = setTimeout(check, Math.max(10, wait / el.playbackRate));
+            if (Date.now() - savedAt > 5000) remember();
+        };
+        el.addEventListener("loadedmetadata", onLoaded);
+        el.addEventListener("timeupdate", check);
+        el.addEventListener("pause", remember);
+        el.addEventListener("seeked", remember);
+        return () => {
+            clearTimeout(timer);
+            el.removeEventListener("loadedmetadata", onLoaded);
+            el.removeEventListener("timeupdate", check);
+            el.removeEventListener("pause", remember);
+            el.removeEventListener("seeked", remember);
+        };
+    }, [audio, isCurrentSource, setSleep]);
 
     // Lock screen and notification controls
     useEffect(() => {
@@ -696,7 +938,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         el.addEventListener("play", update);
         // Without this a paused card jumps back to the last position it was told about.
         el.addEventListener("pause", update);
+        el.addEventListener("ratechange", update);
         return () => {
+            el.removeEventListener("ratechange", update);
             el.removeEventListener("loadedmetadata", update);
             el.removeEventListener("seeked", update);
             el.removeEventListener("play", update);
@@ -724,6 +968,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         audio,
         playPlaylist,
         playSurah,
+        resume,
+        speed: settings.speed,
+        setSpeed,
+        sleep,
+        setSleep,
+        range,
+        setRange,
+        seek,
         playVerses,
         continuous,
         setContinuous,
@@ -734,7 +986,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         next,
         previous,
         stop,
-    }), [playlists, playlistsReady, setPlaylists, settings, setReciter, cycleRepeat, toggleShuffle, status, nowPlaying, audio, playPlaylist, playSurah, playVerses, continuous, setContinuous, readerBar, toggle, pause, next, previous, stop]);
+    }), [playlists, playlistsReady, setPlaylists, settings, setReciter, cycleRepeat, toggleShuffle, status, nowPlaying, audio, playPlaylist, playSurah, resume, setSpeed, sleep, setSleep, range, setRange, seek, playVerses, continuous, setContinuous, readerBar, toggle, pause, next, previous, stop]);
 
     return (
         <PlayerContext.Provider value={value}>

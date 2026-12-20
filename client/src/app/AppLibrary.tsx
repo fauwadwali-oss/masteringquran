@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { JUZ, matchesSurah } from "@/lib/surah-find";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, BookOpen, Search, Trash2, X } from "lucide-react";
 import { PAGE_STARTS } from "@/lib/mushaf-pages";
@@ -21,29 +22,6 @@ const readTab = (): Tab => {
     }
 };
 
-// Names are compared without accents, apostrophes, hyphens or a leading "al-".
-const fold = (text: string) =>
-    text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’`\-–.\s]/g, "");
-const bare = (text: string) => {
-    const f = fold(text);
-    return f.startsWith("al") ? f.slice(2) : f;
-};
-
-function matches(surah: SurahInfo, query: string): boolean {
-    const raw = query.trim();
-    if (!raw) return true;
-    if (/^\d+$/.test(raw)) return String(surah.number).startsWith(raw);
-    const f = fold(raw);
-    const b = bare(raw);
-    return (
-        fold(surah.englishName).includes(f) ||
-        (b.length >= 2 && bare(surah.englishName).includes(b)) ||
-        fold(surah.meaning).includes(f) ||
-        surah.arabicName.includes(raw) ||
-        fold(surah.arabicName).includes(f)
-    );
-}
-
 const jumpRef = (query: string): VerseRef | null => {
     const parts = /^\s*(\d{1,3})\s*:\s*(\d{1,3})\s*$/.exec(query);
     if (!parts) return null;
@@ -52,21 +30,6 @@ const jumpRef = (query: string): VerseRef | null => {
 };
 
 const refLabel = (v: VerseRef) => `${getSurah(v.surah)?.englishName ?? "Surah"}, verse ${v.ayah}`;
-
-const JUZ_FIRST = [
-    "1:1", "2:142", "2:253", "3:93", "4:24", "4:148", "5:82", "6:111", "7:88", "8:41",
-    "9:93", "11:6", "12:53", "15:1", "17:1", "18:75", "21:1", "23:1", "25:21", "27:56",
-    "29:46", "33:31", "36:28", "39:32", "41:47", "46:1", "51:31", "58:1", "67:1", "78:1",
-];
-interface JuzRow {
-    number: number;
-    first: VerseRef;
-}
-const JUZ: JuzRow[] = JUZ_FIRST.flatMap((key, i) => {
-    const parts = key.split(":");
-    const first = { surah: Number(parts[0]), ayah: Number(parts[1]) };
-    return isVerse(first) ? [{ number: i + 1, first }] : [];
-});
 
 function Card({ children }: { children: ReactNode }) {
     return (
@@ -304,7 +267,7 @@ export default function AppLibrary() {
 
     const trimmed = query.trim();
     const searching = trimmed.length > 0;
-    const results = useMemo(() => SURAHS.filter((s) => matches(s, query)), [query]);
+    const results = useMemo(() => SURAHS.filter((s) => matchesSurah(s, query)), [query]);
     const jump = jumpRef(query);
 
     const chooseTab = (next: Tab) => {

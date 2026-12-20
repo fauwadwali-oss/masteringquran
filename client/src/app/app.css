@@ -120,3 +120,23 @@ body:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type=
 @media (prefers-reduced-motion: reduce) {
   .app-sheet[data-state] { animation: none; }
 }
+
+.app-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  touch-action: pan-y;
+}
+.app-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(to right, var(--app-accent) var(--part, 0%), var(--app-line) var(--part, 0%));
+}
+.app-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7.5px;
+  border-radius: 50%;
+  background: var(--app-accent);
+}

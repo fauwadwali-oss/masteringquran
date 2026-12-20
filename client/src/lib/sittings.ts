@@ -108,6 +108,12 @@ export function portionDetail(p: Portion): string {
     return `${pages} · ${p.verses} ${p.verses === 1 ? "verse" : "verses"}`;
 }
 
+/** "1 page after each of 5 prayers" */
+export function paceSummary({ pace, prayers }: SittingPlan): string {
+    const amount = pace === "verses" ? "A few verses" : `${pace} ${pace === 1 ? "page" : "pages"}`;
+    return prayers.length === 1 ? `${amount} after one prayer` : `${amount} after each of ${prayers.length} prayers`;
+}
+
 /** Days to finish from a verse, and the date of the last day. Null for "a few verses". */
 export function finishEstimate(pace: Pace, prayers: number, from: VerseRef, today = new Date()): { days: number; date: Date } | null {
     if (pace === "verses" || prayers < 1) return null;
