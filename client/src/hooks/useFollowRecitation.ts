@@ -18,7 +18,7 @@ export const fitsInView = (box: ReadingArea, area: ReadingArea) => box.top >= ar
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 function readingArea(bar: HTMLElement | null): ReadingArea {
-    const header = document.querySelector("nav.sticky")?.getBoundingClientRect().bottom ?? 0;
+    const header = document.querySelector("[data-app-header], nav.sticky")?.getBoundingClientRect().bottom ?? 0;
     return { top: Math.max(0, header) + GAP, bottom: (bar?.getBoundingClientRect().top ?? window.innerHeight) - GAP };
 }
 

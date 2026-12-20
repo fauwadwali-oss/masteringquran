@@ -14,6 +14,15 @@ import Footer from "./components/Footer";
 import MiniPlayer, { MINI_PLAYER_HEIGHT } from "./components/MiniPlayer";
 import ScrollToTop from "./components/ScrollToTop";
 import GoogleAnalytics from "./components/GoogleAnalytics";
+import { isAppShell } from "./lib/app-shell";
+
+// The iOS and Android apps have their own frame and main screens; the website never loads them.
+const AppLayout = lazy(() => import("./app/AppLayout"));
+const AppHome = lazy(() => import("./app/AppHome"));
+const AppQuran = lazy(() => import("./app/AppQuran"));
+const AppReader = lazy(() => import("./app/AppReader"));
+const AppMore = lazy(() => import("./app/AppMore"));
+const PaceChoice = lazy(() => import("./app/PaceChoice"));
 
 const Home = lazy(() => import("./pages/Home"));
 const Quran = lazy(() => import("./pages/Quran"));
@@ -94,6 +103,8 @@ function RouteLoading() {
   );
 }
 
+const Frame = isAppShell ? AppLayout : Layout;
+
 function App() {
   return (
     <ErrorBoundary>
@@ -108,12 +119,15 @@ function App() {
                 <KeyboardShortcutsProvider />
                 <PlayerProvider>
                 <Suspense fallback={<RouteLoading />}>
-                  <Layout>
+                  <Frame>
                     <Routes>
-                      <Route path="/" element={<Home />} />
-                      <Route path="/quran" element={<Quran />} />
-                      <Route path="/quran/:surah" element={<Quran />} />
-                      <Route path="/quran/:surah/:ayah" element={<Quran />} />
+                      <Route path="/" element={isAppShell ? <AppHome /> : <Home />} />
+                      <Route path="/quran" element={isAppShell ? <AppQuran /> : <Quran />} />
+                      <Route path="/quran/:surah" element={isAppShell ? <AppQuran /> : <Quran />} />
+                      <Route path="/quran/:surah/:ayah" element={isAppShell ? <AppQuran /> : <Quran />} />
+                      {isAppShell && <Route path="/read" element={<AppReader section={null} />} />}
+                      {isAppShell && <Route path="/pace" element={<PaceChoice />} />}
+                      {isAppShell && <Route path="/more" element={<AppMore />} />}
                       <Route path="/search" element={<SearchPage />} />
                       <Route path="/hadith" element={<Hadith />} />
                       <Route path="/ask" element={<Ask />} />
@@ -167,7 +181,7 @@ function App() {
                       <Route path="/terms" element={<Terms />} />
                       <Route path="*" element={<NotFound />} />
                     </Routes>
-                  </Layout>
+                  </Frame>
                 </Suspense>
                 </PlayerProvider>
               </BrowserRouter>
