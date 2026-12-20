@@ -99,7 +99,7 @@ export default function About() {
                     </Card>
 
                     <div className="text-center space-y-3">
-                        <p className="font-amiri text-2xl text-emerald-700 dark:text-emerald-400" dir="rtl">
+                        <p className="font-amiri text-2xl leading-[2.5] text-emerald-700 dark:text-emerald-400" dir="rtl">
                             رَّبَّنَا تَقَبَّلْ مِنَّا ۖ إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ
                         </p>
                         <p className="text-sm italic text-slate-500 dark:text-slate-400">

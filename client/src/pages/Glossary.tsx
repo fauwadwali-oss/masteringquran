@@ -97,7 +97,7 @@ export default function Glossary() {
                                 <CardContent className="p-4 space-y-1.5">
                                     <div className="flex items-start justify-between gap-2">
                                         <h3 className="font-semibold text-slate-900 dark:text-white text-sm">{t.term}</h3>
-                                        <span className="text-lg font-amiri text-emerald-800 dark:text-emerald-300 leading-none">
+                                        <span className="text-lg font-amiri text-emerald-800 dark:text-emerald-300">
                                             {t.arabic}
                                         </span>
                                     </div>
@@ -140,7 +140,7 @@ export default function Glossary() {
                                     <X className="h-4 w-4" />
                                 </button>
                             </div>
-                            <p className="text-3xl font-amiri text-emerald-800 dark:text-emerald-300 text-right leading-tight">
+                            <p className="text-3xl font-amiri text-emerald-800 dark:text-emerald-300 text-right">
                                 {selected.arabic}
                             </p>
                             <Badge variant="secondary" className="font-normal text-xs">

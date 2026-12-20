@@ -117,7 +117,7 @@ function NumberCard({ entry, showNumeral }: { entry: NumberEntry; showNumeral: b
                     )}
                 </div>
                 <div className="flex-1 min-w-0">
-                    <p className="font-amiri text-2xl text-slate-900 dark:text-white truncate" dir="rtl">{entry.arabic}</p>
+                    <p className="font-amiri text-2xl text-slate-900 dark:text-white truncate leading-[2.2]" dir="rtl">{entry.arabic}</p>
                     <p className="text-[11px] italic text-slate-500 truncate">{entry.transliteration}</p>
                 </div>
                 <ArabicAudioButton text={entry.arabic} size="sm" />

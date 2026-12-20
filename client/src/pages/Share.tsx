@@ -712,7 +712,7 @@ const VersePoster = forwardRef<HTMLDivElement, { verse: VerseData; kind: CardKin
                                     className={cn("w-full text-right font-amiri font-normal", template.arabicColor)}
                                     dir="rtl"
                                     style={{
-                                        lineHeight: compact ? 1.75 : 2,
+                                        lineHeight: 2.3,
                                         fontSize: isStory ? (longArabic ? "1.75em" : "2.25em") : longArabic ? "1.45em" : "2.15em",
                                     }}
                                 >

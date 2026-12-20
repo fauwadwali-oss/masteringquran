@@ -30,9 +30,9 @@ export default function LearnTanweenMadd() {
                                 <div className="flex items-start justify-between gap-2">
                                     <div>
                                         <h3 className="font-bold text-slate-900 dark:text-white">{t.transliteration}</h3>
-                                        <p className="font-amiri text-xs text-slate-500" dir="rtl">{t.name}</p>
+                                        <p className="font-amiri text-base text-slate-500" dir="rtl">{t.name}</p>
                                     </div>
-                                    <span className="font-amiri text-5xl text-emerald-700 dark:text-emerald-400 leading-none" dir="rtl">
+                                    <span className="font-amiri text-5xl text-emerald-700 dark:text-emerald-400 leading-[1.7]" dir="rtl">
                                         {t.arabic}
                                     </span>
                                 </div>
@@ -72,7 +72,7 @@ export default function LearnTanweenMadd() {
                                 <div className="flex items-start justify-between gap-2">
                                     <div>
                                         <h3 className="font-bold text-slate-900 dark:text-white">{m.transliteration}</h3>
-                                        <p className="font-amiri text-xs text-slate-500" dir="rtl">{m.name}</p>
+                                        <p className="font-amiri text-base text-slate-500" dir="rtl">{m.name}</p>
                                     </div>
                                     <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/40 px-2 py-1 rounded">
                                         {m.counts}

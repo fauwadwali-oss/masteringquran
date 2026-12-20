@@ -232,7 +232,7 @@ function VerseBlock({ verse }: { verse: GradSurahVerse }) {
                                 )}
                             >
                                 <div className="flex items-center gap-1.5">
-                                    <span className="font-amiri text-2xl text-slate-900 dark:text-white leading-none">
+                                    <span className="font-amiri text-2xl text-slate-900 dark:text-white">
                                         {w.arabic}
                                     </span>
                                     <ArabicAudioButton text={w.arabic} size="sm" />

@@ -140,7 +140,7 @@ export default function TodayStrip() {
                                 </div>
                                 {verse ? (
                                     <>
-                                        <p className="font-amiri text-2xl leading-loose text-slate-900 dark:text-slate-100 text-right" dir="rtl" lang="ar">
+                                        <p className="font-amiri text-2xl leading-[2.5] text-slate-900 dark:text-slate-100 text-right" dir="rtl" lang="ar">
                                             {verse.arabic}
                                         </p>
                                         <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -210,7 +210,7 @@ export default function TodayStrip() {
                                 </div>
                                 {name ? (
                                     <>
-                                        <p className="font-amiri text-4xl text-amber-800 dark:text-amber-300 leading-tight" dir="rtl" lang="ar">
+                                        <p className="font-amiri text-4xl text-amber-800 dark:text-amber-300" dir="rtl" lang="ar">
                                             {name.arabic}
                                         </p>
                                         <div>

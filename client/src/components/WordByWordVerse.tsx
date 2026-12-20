@@ -96,7 +96,7 @@ function WordPopover({ word }: { word: QuranWord }) {
 export default function WordByWordVerse({ words }: WordByWordVerseProps) {
     return (
         <p
-            className="text-3xl md:text-4xl lg:text-[2.5rem] leading-[2.5] text-slate-900 dark:text-slate-100 text-right flex flex-wrap justify-end gap-y-1"
+            className="text-[2.125rem] md:text-[2.5rem] lg:text-[2.75rem] leading-[2.5] text-slate-900 dark:text-slate-100 text-right flex flex-wrap justify-end gap-y-1"
             dir="rtl"
         >
             {words.map((word, i) => {
