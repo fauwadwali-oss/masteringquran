@@ -78,7 +78,8 @@ export function createLastmod(ROOT) {
     // Route path -> page component file, read from App.tsx.
     const app = fs.readFileSync(path.join(ROOT, SRC, "App.tsx"), "utf8");
     const componentImport = new Map([...app.matchAll(/const (\w+) = lazy\(\(\) => import\("([^"]+)"\)\)/g)].map(m => [m[1], m[2]]));
-    const routeComponent = new Map([...app.matchAll(/<Route path="([^"]+)" element=\{<(\w+)/g)].map(m => [m[1], m[2]]));
+    // `isAppShell ? <AppHome /> : <Home />` is a phone-app screen and the website's page; the sitemap wants the page.
+    const routeComponent = new Map([...app.matchAll(/<Route path="([^"]+)" element=\{(?:isAppShell \? <\w+[^>]*\/> : )?<(\w+)/g)].map(m => [m[1], m[2]]));
 
     function pageFiles(pathname) {
         const spec = componentImport.get(routeComponent.get(pathname));
