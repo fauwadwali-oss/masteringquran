@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		1CAAED4F041B721E9632343B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FC74B4692667F5C6ED5C4266 /* PrivacyInfo.xcprivacy */; };
 		24DFEA31D0DEB1880A92739E /* AppleSignInPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C4F16015D1FE19FD040462A /* AppleSignInPlugin.swift */; };
+		24E33C5104D0222F0D7AFA9C /* DayWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86A834B0F4FB776F31FF1EB7 /* DayWidgets.swift */; };
 		285459A897AAFD0418161D33 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 68822EBCC103049E16A16CEA /* PrivacyInfo.xcprivacy */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		35CE520EAE1D7EF6400209F2 /* verses.json in Resources */ = {isa = PBXBuildFile; fileRef = A74344469E990E5232A505F8 /* verses.json */; };
@@ -22,6 +23,8 @@
 		708A4137447D96703457D7C1 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05D3D8180BFFEC2B344DF807 /* MainViewController.swift */; };
 		71A7EA4A68A1CE31E42249C6 /* QuranWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AC44961477C6111A8DF4567 /* QuranWidget.swift */; };
 		7A1C5E012F00000100A1B2C3 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C5E002F00000100A1B2C3 /* SceneDelegate.swift */; };
+		8B6C90ABD0568899CA5B34B4 /* AudioDownloadsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EBCC879C2961A996EEB19C1 /* AudioDownloadsPlugin.swift */; };
+		CEE01BD1F8DB765AFB68D4E2 /* AppExtrasPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8FB037498FC2EBCFE9B754 /* AppExtrasPlugin.swift */; };
 		F286D7E5FA1451337B2C5588 /* Amiri-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F4EF99C05E5E801671AC3103 /* Amiri-Regular.ttf */; };
 		FE701D75011194FC953F48F2 /* QuranWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 562873E38AE779BDB8AF27BF /* QuranWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -54,6 +57,7 @@
 		02724DEB60797BE3061826DB /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		05D3D8180BFFEC2B344DF807 /* MainViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		3EBCC879C2961A996EEB19C1 /* AudioDownloadsPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AudioDownloadsPlugin.swift; sourceTree = "<group>"; };
 		4C4F16015D1FE19FD040462A /* AppleSignInPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleSignInPlugin.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* Mastering Quran.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Mastering Quran.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -65,8 +69,10 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		562873E38AE779BDB8AF27BF /* QuranWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuranWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5AC44961477C6111A8DF4567 /* QuranWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuranWidget.swift; sourceTree = "<group>"; };
+		5D8FB037498FC2EBCFE9B754 /* AppExtrasPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppExtrasPlugin.swift; sourceTree = "<group>"; };
 		68822EBCC103049E16A16CEA /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7A1C5E002F00000100A1B2C3 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		86A834B0F4FB776F31FF1EB7 /* DayWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DayWidgets.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		A74344469E990E5232A505F8 /* verses.json */ = {isa = PBXFileReference; includeInIndex = 1; path = verses.json; sourceTree = "<group>"; };
 		D3689FC84F54AA5C4A3BF93F /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -136,6 +142,8 @@
 				05D3D8180BFFEC2B344DF807 /* MainViewController.swift */,
 				4C4F16015D1FE19FD040462A /* AppleSignInPlugin.swift */,
 				D3689FC84F54AA5C4A3BF93F /* App.entitlements */,
+				3EBCC879C2961A996EEB19C1 /* AudioDownloadsPlugin.swift */,
+				5D8FB037498FC2EBCFE9B754 /* AppExtrasPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -148,6 +156,7 @@
 				A74344469E990E5232A505F8 /* verses.json */,
 				F4EF99C05E5E801671AC3103 /* Amiri-Regular.ttf */,
 				FC74B4692667F5C6ED5C4266 /* PrivacyInfo.xcprivacy */,
+				86A834B0F4FB776F31FF1EB7 /* DayWidgets.swift */,
 			);
 			name = QuranWidget;
 			path = QuranWidget;
@@ -277,6 +286,8 @@
 				7A1C5E012F00000100A1B2C3 /* SceneDelegate.swift in Sources */,
 				708A4137447D96703457D7C1 /* MainViewController.swift in Sources */,
 				24DFEA31D0DEB1880A92739E /* AppleSignInPlugin.swift in Sources */,
+				8B6C90ABD0568899CA5B34B4 /* AudioDownloadsPlugin.swift in Sources */,
+				CEE01BD1F8DB765AFB68D4E2 /* AppExtrasPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -285,6 +296,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				71A7EA4A68A1CE31E42249C6 /* QuranWidget.swift in Sources */,
+				24E33C5104D0222F0D7AFA9C /* DayWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -435,7 +447,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = HWYLVRM799;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -443,7 +455,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.3.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.nusratwaliventures.masteringquran;
 				PRODUCT_NAME = "Mastering Quran";
@@ -459,7 +471,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = HWYLVRM799;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -467,7 +479,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nusratwaliventures.masteringquran;
 				PRODUCT_NAME = "Mastering Quran";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -481,8 +493,9 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = QuranWidget/QuranWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = HWYLVRM799;
 				INFOPLIST_FILE = QuranWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -491,7 +504,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nusratwaliventures.masteringquran.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -507,8 +520,9 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = QuranWidget/QuranWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = HWYLVRM799;
 				INFOPLIST_FILE = QuranWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -517,7 +531,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nusratwaliventures.masteringquran.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

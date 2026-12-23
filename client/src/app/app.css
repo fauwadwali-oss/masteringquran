@@ -1,0 +1,142 @@
+/* The look of the iOS and Android apps. Loaded only with the app's own screens. */
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("@fontsource-variable/newsreader/files/newsreader-latin-ext-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1E9F, U+1EF2-1EFF;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+1E00-1E9F, U+1EF2-1EFF;
+}
+@font-face {
+  font-family: "App Amiri";
+  font-style: normal;
+  font-display: block;
+  font-weight: 400;
+  src: url("@fontsource/amiri/files/amiri-arabic-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "App Amiri";
+  font-style: normal;
+  font-display: block;
+  font-weight: 700;
+  src: url("@fontsource/amiri/files/amiri-arabic-700-normal.woff2") format("woff2");
+}
+
+:root {
+  --app-paper: #fafbfa;
+  --app-card: #ffffff;
+  --app-ink: #17211f;
+  --app-soft-ink: #3a4844;
+  --app-muted: #56645f;
+  --app-line: #dde5e1;
+  --app-soft: #e9efec;
+  --app-deep: #12352b;
+  --app-accent: #0f6b49;
+  --app-on-accent: #ffffff;
+  --app-mark: #cfe8db;
+  --app-tabs: 4.25rem;
+}
+.dark,
+body:has(.app-night) .app-tabs {
+  --app-paper: #141f2a;
+  --app-card: #1c2a37;
+  --app-ink: #f1f5f4;
+  --app-soft-ink: #d3dcda;
+  --app-muted: #b4c1ca;
+  --app-line: #2b3b4a;
+  --app-soft: #26384a;
+  --app-deep: #e4ece9;
+  --app-accent: #8fd3b3;
+  --app-on-accent: #10231b;
+  --app-mark: #2f5a4b;
+}
+
+html.mq-app,
+html.mq-app body {
+  background: var(--app-paper);
+  color: var(--app-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+html.mq-app body {
+  font-family: "Hanken Grotesk", -apple-system, "Segoe UI", sans-serif;
+  overscroll-behavior-y: none;
+}
+html.mq-app :is(h1, h2, h3) {
+  font-family: "Newsreader", Georgia, serif;
+  letter-spacing: -0.01em;
+}
+/* Quran text never uses the phone's own Arabic font: iOS puts some vowel marks in the wrong place. */
+html.mq-app .font-amiri {
+  font-family: "App Amiri", "Amiri", serif;
+  letter-spacing: 0;
+}
+html.mq-app .font-noto-nastaliq {
+  font-family: "Noto Nastaliq Urdu", "App Amiri", serif;
+  letter-spacing: 0;
+}
+html.mq-app .app-serif {
+  font-family: "Newsreader", Georgia, serif;
+}
+html.mq-app .app-ui {
+  font-family: "Hanken Grotesk", -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0;
+}
+html.mq-app :is(button, a):focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+/* The keyboard needs the room: step the tabs aside while typing. */
+body:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea):focus) .app-tabs {
+  display: none;
+}
+
+.app-sheet[data-state="open"] { animation: app-sheet-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.app-sheet[data-state="closed"] { animation: app-sheet-out 0.18s ease-in; }
+@keyframes app-sheet-in { from { transform: translateY(100%); } }
+@keyframes app-sheet-out { to { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .app-sheet[data-state] { animation: none; }
+}
+
+.app-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  touch-action: pan-y;
+}
+.app-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(to right, var(--app-accent) var(--part, 0%), var(--app-line) var(--part, 0%));
+}
+.app-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7.5px;
+  border-radius: 50%;
+  background: var(--app-accent);
+}

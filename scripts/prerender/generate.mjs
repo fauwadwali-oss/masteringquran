@@ -492,7 +492,8 @@ for (const [, loc] of fullSitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
 // get 404.html with a 404 status instead of a soft 200. /quran/S and /quran/S/A
 // are served by the static files above; an out-of-range one is a true 404.
 const appSource = fs.readFileSync(path.join(ROOT, "client", "src", "App.tsx"), "utf8");
-const allRoutes = [...appSource.matchAll(/<Route path="([^"]+)"/g)].map(m => m[1]);
+// Routes behind `isAppShell &&` exist only in the phone apps, so the website answers them with its 404.
+const allRoutes = [...appSource.matchAll(/(?<!isAppShell && )<Route path="([^"]+)"/g)].map(m => m[1]);
 if (allRoutes.length < 40) throw new Error(`only found ${allRoutes.length} routes in App.tsx`);
 const routes = allRoutes
     .filter(p => p !== "*" && p !== namesPath && p !== quranIndexPath && !publicPagePaths.has(p) && !p.includes(":") && !prayer.staticRoutes.has(p));

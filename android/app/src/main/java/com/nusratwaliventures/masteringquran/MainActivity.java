@@ -10,6 +10,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ShareFilePlugin.class);
         registerPlugin(ArabicSpeechPlugin.class);
+        registerPlugin(AudioDownloadsPlugin.class);
+        registerPlugin(AppExtrasPlugin.class);
         super.onCreate(savedInstanceState);
         // Draw behind the system bars on every Android version, not only 15+.
         // Must run after super.onCreate: BridgeActivity swaps the splash theme there, and touching

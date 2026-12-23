@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-// Verse of the day. Everything is bundled, so it works offline and shares no data with the app.
+// Verse of the day. Everything is bundled, so it works offline and needs nothing from the app.
 
 struct WidgetVerse: Decodable {
     let s: Int
@@ -153,7 +153,6 @@ struct VerseWidgetView: View {
     }
 }
 
-@main
 struct QuranWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "VerseOfTheDay", provider: VerseProvider()) { VerseWidgetView(entry: $0) }

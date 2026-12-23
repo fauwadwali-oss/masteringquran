@@ -7,6 +7,8 @@ class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(AppleSignInPlugin())
         bridge?.registerPluginInstance(CalendarAddPlugin())
+        bridge?.registerPluginInstance(AudioDownloadsPlugin())
+        bridge?.registerPluginInstance(AppExtrasPlugin())
     }
 }
 

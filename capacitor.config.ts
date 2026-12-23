@@ -8,6 +8,10 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: "https",
   },
+  plugins: {
+    // index.html has viewport-fit=cover. Saying so here stops white strips on a slow first launch.
+    SystemBars: { initialViewportFitValueHint: "cover" },
+  },
   ios: {
     contentInset: "never",
   },
