@@ -243,7 +243,7 @@ function FocusMode({ routine, progress, update, start, onExit }: { routine: Rout
             </Card>
 
             {/* Stays in reach at the bottom of the screen while a long passage is read. */}
-            <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-10 space-y-3 rounded-[2rem] border border-slate-200/80 bg-white/90 p-3 shadow-lg sm:p-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+            <div className="sticky bottom-[calc(var(--mq-page-bar,env(safe-area-inset-bottom))+var(--mq-mini,0px)+0.75rem)] z-10 space-y-3 rounded-[2rem] border border-slate-200/80 bg-white/90 p-3 shadow-lg sm:p-4 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
                 <TapCounter done={done} target={d.count} onTap={tap} pulse={pulse} />
                 {/* Three equal columns; on the narrowest screens only the icons show, so the row always fits. */}
                 <div className="grid grid-cols-3 gap-2">

@@ -126,17 +126,17 @@ function ProphetDetail({ prophet, onBack }: { prophet: Prophet; onBack: () => vo
 
                         <div className="flex flex-wrap gap-2 text-xs">
                             {prophet.era && (
-                                <Badge variant="secondary" className="font-normal">
+                                <Badge variant="secondary" className="shrink whitespace-normal font-normal">
                                     📅 {prophet.era}
                                 </Badge>
                             )}
                             {prophet.people && (
-                                <Badge variant="secondary" className="font-normal">
+                                <Badge variant="secondary" className="shrink whitespace-normal font-normal">
                                     👥 {prophet.people}
                                 </Badge>
                             )}
                             {prophet.mainSurah && (
-                                <Badge variant="secondary" className="font-normal">
+                                <Badge variant="secondary" className="shrink whitespace-normal font-normal">
                                     📖 Main surah: {prophet.mainSurah}
                                 </Badge>
                             )}

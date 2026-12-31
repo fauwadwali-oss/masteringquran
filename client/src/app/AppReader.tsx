@@ -15,6 +15,7 @@ import { SECTION_LABEL, SECTION_LIMIT, keepPortionsReady, loadPortion, loadSecti
 import { PRAYER_LABELS } from "@/lib/prayer";
 import { currentPortion, finishSitting, loadPlan, pageOf, portionTitle, reachVerse, saveReadingPlace, type Portion, type SittingPrayer, type VerseRef } from "@/lib/sittings";
 import { getSurah } from "@/lib/surah-list";
+import { closedJustNow } from "@/hooks/useBackToClose";
 import { cn } from "@/lib/utils";
 
 interface AppReaderProps {
@@ -276,10 +277,12 @@ export default function AppReader({ section, target }: AppReaderProps) {
     }, [listenAsked, verses]);
 
     const selectVerse = useCallback((v: AppVerse) => {
+        if (closedJustNow()) return;
         touched.current = true;
         setCurrent({ surah: v.surah, ayah: v.ayah });
     }, []);
     const tapWord = useCallback((v: AppVerse, index: number) => {
+        if (closedJustNow()) return;
         touched.current = true;
         setCurrent({ surah: v.surah, ayah: v.ayah });
         setWord(index < 0 ? null : { surah: v.surah, ayah: v.ayah, index });

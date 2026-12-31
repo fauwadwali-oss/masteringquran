@@ -1,8 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { App as CapacitorApp } from "@capacitor/app";
 import { X } from "lucide-react";
-import { isNativePlatform } from "@/lib/api";
+import { useBackToClose } from "@/hooks/useBackToClose";
 import { cn } from "@/lib/utils";
 
 interface AppSheetProps {
@@ -16,15 +15,7 @@ interface AppSheetProps {
 
 /** A panel that rises from the bottom. Closes on the dimmed area, the X, or Android's back button. */
 export default function AppSheet({ open, onClose, title, children, tall }: AppSheetProps) {
-    const close = useRef(onClose);
-    close.current = onClose;
-
-    useEffect(() => {
-        if (!open || !isNativePlatform()) return;
-        // While a sheet is open, back closes it. Removing the listener restores normal back.
-        const listener = CapacitorApp.addListener("backButton", () => close.current());
-        return () => void listener.then((l) => l.remove());
-    }, [open]);
+    useBackToClose(open, onClose);
 
     return (
         <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>

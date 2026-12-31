@@ -136,7 +136,8 @@ export default function LessonLayout({ lessonId, children, seoTitle, seoDescript
                 <div className="space-y-5">{children}</div>
 
                 {/* Bottom actions */}
-                <Card className="sticky bottom-4 z-20 border-emerald-200 bg-white/90 shadow-2xl shadow-emerald-900/10 backdrop-blur dark:border-emerald-900/40 dark:bg-slate-950/90">
+                {/* On a phone it waits at the end of the lesson, where the tabs cannot cover it. */}
+                <Card className="z-20 md:sticky md:bottom-4 border-emerald-200 bg-white/90 shadow-2xl shadow-emerald-900/10 backdrop-blur dark:border-emerald-900/40 dark:bg-slate-950/90">
                     <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4 md:p-5">
                         <div>
                             {prevLesson ? (

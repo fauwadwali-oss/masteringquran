@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Link, useLocation } from "react-router-dom";
 import { rememberAuthReturn } from "@/lib/auth-return";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useBackToClose } from "@/hooks/useBackToClose";
 import { useAuth } from "@/contexts/AuthContext";
 import { enabledProviders, type SocialProvider } from "@/lib/social-auth";
 import { trackAuth } from "@/lib/auth-analytics";
@@ -46,6 +47,8 @@ export default function LoginModal({ open, onClose, reason, initialView = "signi
         void enabledProviders().then((list) => { if (!cancelled) setProviders(list); });
         return () => { cancelled = true; };
     }, [open, configured]);
+
+    useBackToClose(open, onClose);
 
     const location = useLocation();
     const source = location.pathname;
