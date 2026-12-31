@@ -629,7 +629,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             return;
         }
         if (el.paused) {
-            if (!el.src || el.ended || !isCurrentSource()) {
+            // After an error the element stays broken until its file is set again.
+            if (!el.src || el.ended || el.error || !isCurrentSource()) {
+                if (el.error && el.currentTime > 1) startAt.current = { seconds: el.currentTime };
                 playSegment(s.seg);
                 return;
             }
@@ -796,12 +798,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 void loadTrack(s.pos);
                 return;
             }
+            if (navigator.onLine === false) {
+                wantPlay.current = false;
+                setStatus("paused");
+                setNowPlayingState("paused");
+                toast.error("You are offline. Connect to the internet, or play a surah you have downloaded.");
+                return;
+            }
             // A missing verse file should not stop the whole playlist.
             if (s.segments.length > 1) handleEnded();
             else {
                 setStatus("paused");
                 setNowPlayingState("paused");
-                toast.error("This recitation could not be played. Try another reciter.");
+                toast.error("This recitation could not be played. Check your connection, or try another reciter.");
             }
         };
         el.addEventListener("play", onPlay);

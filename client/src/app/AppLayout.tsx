@@ -34,7 +34,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const reading = pathname === "/read" || /^\/quran\/./.test(pathname) || (pathname === "/quran" && sectionFrom(params) !== null);
     const ownHeader = reading || OWN_HEADER.includes(pathname);
     const praying = pathname === "/praying";
-    const miniPlayer = !praying && nowPlaying && !(readerBar && nowPlaying.source === "verses");
+    const miniPlayer = !praying && !!nowPlaying && !(readerBar && nowPlaying.source === "verses");
 
     useDayWidgets(pathname);
 
@@ -47,6 +47,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         document.documentElement.classList.add("mq-app");
         return () => document.documentElement.classList.remove("mq-app");
     }, []);
+
+    // Pages and messages that stay at the bottom of the screen sit above the mini player.
+    useEffect(() => {
+        if (!miniPlayer) return;
+        const root = document.documentElement.style;
+        root.setProperty("--mq-mini", APP_PLAYER_HEIGHT);
+        return () => void root.removeProperty("--mq-mini");
+    }, [miniPlayer]);
 
     return (
         <div className="min-h-screen bg-[var(--app-paper)] text-[var(--app-ink)]">

@@ -100,6 +100,8 @@ function AskInner() {
     const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
     useEffect(() => {
+        // A new chat opens at the top of the page.
+        if (!messages.length) return;
         scrollRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }, [messages, loading]);
 
@@ -238,6 +240,25 @@ function AskInner() {
                     </p>
                 </div>
 
+                {/* Above the examples: they and the question box stay off until this is accepted. */}
+                {!consented && (
+                    <div className="mb-6 rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-white dark:bg-slate-900 p-5 space-y-3 text-sm text-slate-700 dark:text-slate-300">
+                        <p className="font-semibold text-slate-900 dark:text-white">Before you ask</p>
+                        <p>
+                            Ask Wali is an AI assistant. Your questions and this conversation are sent to Anthropic, the company behind the Claude AI model, to write the answer. Your name and email are not sent. Please leave out private details. See the <Link to="/privacy" className="underline">Privacy Policy</Link>.
+                        </p>
+                        <Button
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                            onClick={() => {
+                                try { localStorage.setItem(CONSENT_KEY, "1"); } catch { /* Asked again next time. */ }
+                                setConsented(true);
+                            }}
+                        >
+                            I agree, continue
+                        </Button>
+                    </div>
+                )}
+
                 {/* Empty state with suggestions */}
                 {messages.length === 0 && (
                     <div className="space-y-3 mb-8">
@@ -328,31 +349,13 @@ function AskInner() {
                     </div>
                 )}
 
-                {!consented && (
-                    <div className="mb-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-white dark:bg-slate-900 p-5 space-y-3 text-sm text-slate-700 dark:text-slate-300">
-                        <p className="font-semibold text-slate-900 dark:text-white">Before you ask</p>
-                        <p>
-                            Ask Wali is an AI assistant. Your questions and this conversation are sent to Anthropic, the company behind the Claude AI model, to write the answer. Your name and email are not sent. Please leave out private details. See the <Link to="/privacy" className="underline">Privacy Policy</Link>.
-                        </p>
-                        <Button
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                            onClick={() => {
-                                try { localStorage.setItem(CONSENT_KEY, "1"); } catch { /* Asked again next time. */ }
-                                setConsented(true);
-                            }}
-                        >
-                            I agree, continue
-                        </Button>
-                    </div>
-                )}
-
                 {/* Composer */}
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
                         submit(input);
                     }}
-                    className="sticky bottom-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-lg p-2 flex items-end gap-2"
+                    className="sticky bottom-[calc(var(--mq-page-bar,0px)+var(--mq-mini,0px)+1rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-lg p-2 flex items-end gap-2"
                 >
                     <textarea
                         ref={inputRef}
@@ -364,7 +367,7 @@ function AskInner() {
                                 submit(input);
                             }
                         }}
-                        placeholder="Ask about a verse, a hadith, or a tafsir…"
+                        placeholder="Ask about a verse or hadith…"
                         rows={1}
                         maxLength={2000}
                         disabled={loading || !consented || limitReached}

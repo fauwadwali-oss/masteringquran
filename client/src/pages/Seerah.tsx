@@ -125,7 +125,7 @@ export default function Seerah() {
                 </div>
 
                 <div className="text-center pt-4">
-                    <Badge variant="secondary" className="font-normal text-xs">
+                    <Badge variant="secondary" className="max-w-full shrink whitespace-normal font-normal text-xs">
                         Sources: Ibn Ishaq (via Ibn Hisham) · Ar-Raheeq al-Makhtum · authentic hadith
                     </Badge>
                 </div>

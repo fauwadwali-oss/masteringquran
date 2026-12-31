@@ -401,3 +401,13 @@ html {
   transform: translateY(-8px);
   box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.15);
 }
+
+/* iPhone and iPad zoom the page in, and leave it zoomed, when a text box under 16px is tapped.
+   Outside the layers so it wins over text-sm and similar; boxes that are already larger keep their size. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea:not(.text-lg, .text-xl) {
+    font-size: max(16px, 1rem);
+  }
+}

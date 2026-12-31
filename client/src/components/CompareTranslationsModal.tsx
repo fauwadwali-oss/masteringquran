@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useBackToClose } from "@/hooks/useBackToClose";
 
 interface Props {
     verseKey: string;
@@ -39,6 +40,7 @@ export default function CompareTranslationsModal({ verseKey, onClose }: Props) {
     const [arabic, setArabic] = useState("");
     const [translations, setTranslations] = useState<Record<number, string>>({});
     const [loading, setLoading] = useState(true);
+    useBackToClose(true, onClose);
 
     useEffect(() => {
         const ids = ALL_TRANSLATIONS.map((t) => t.id).join(",");

@@ -3,6 +3,7 @@ import { Loader2, X, NotebookText, Target, CheckCircle2, BookOpen, Flame } from 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useBackToClose } from "@/hooks/useBackToClose";
 import { useAuth } from "@/contexts/AuthContext";
 import { getNote, upsertNote, deleteNote } from "@/lib/queries/notes";
 import { getEntry, setStatus, removeEntry, MemorizationStatus, type MemorizationEntry } from "@/lib/queries/memorization";
@@ -25,6 +26,8 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
     const { user } = useAuth();
     const verseKey = `${surah}:${ayah}`;
     const [note, setNote] = useState("");
+    const [savedNote, setSavedNote] = useState("");
+    const [confirmClose, setConfirmClose] = useState(false);
     const [noteId, setNoteId] = useState<string | null>(null);
     const [status, setStatusState] = useState<MemorizationStatus | "none">("none");
     const [entry, setEntry] = useState<MemorizationEntry | null>(null);
@@ -41,6 +44,7 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
         Promise.all([getNote(user.id, verseKey), getEntry(user.id, verseKey)]).then(([n, m]) => {
             if (n) {
                 setNote(n.body);
+                setSavedNote(n.body);
                 setNoteId(n.id);
             }
             if (m) {
@@ -55,10 +59,20 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
         });
     }, [user, verseKey]);
 
-    const save = async () => {
+    const unsaved = !!user && !loading && note.trim() !== savedNote.trim();
+
+    /** The X, a tap outside and Android's back all come here, so none of them loses a typed note. */
+    const requestClose = () => {
+        if (unsaved) setConfirmClose(true);
+        else onClose();
+    };
+    useBackToClose(!showLogin, () => (confirmClose ? setConfirmClose(false) : requestClose()));
+
+    /** True when the note on screen is saved. */
+    const save = async (): Promise<boolean> => {
         if (!user) {
             setShowLogin(true);
-            return;
+            return false;
         }
         setSaving(true);
         setSaveStatus("idle");
@@ -72,12 +86,15 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
                 setNoteId(null);
             } else {
                 // Nothing was saved and nothing to delete: don't claim a save happened.
-                return;
+                return true;
             }
+            setSavedNote(note.trim());
             setSaveStatus("saved");
             setTimeout(() => setSaveStatus("idle"), 2000);
+            return true;
         } catch {
             setSaveStatus("error");
+            return false;
         } finally {
             setSaving(false);
         }
@@ -104,12 +121,31 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
 
     return (
         <>
-            <Dialog open={!showLogin} onOpenChange={(open) => { if (!open) onClose(); }}>
+            <Dialog open={!showLogin} onOpenChange={(open) => { if (!open) requestClose(); }}>
                 <DialogContent className="z-[100] gap-0 sm:max-w-md overflow-hidden rounded-2xl border-slate-200 bg-white p-0 dark:border-slate-800 dark:bg-slate-900">
                     <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
                         <DialogDescription className="text-xs text-slate-500">Quran {verseKey}</DialogDescription>
                         <DialogTitle className="text-base font-semibold text-slate-900 dark:text-white">Notes &amp; memorization</DialogTitle>
                     </div>
+
+                    {confirmClose && (
+                        <div role="alert" className="border-b border-amber-200 bg-amber-50 px-5 py-4 dark:border-amber-900/40 dark:bg-amber-950/30">
+                            <p className="text-sm font-medium text-slate-900 dark:text-white">Your note is not saved.</p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                <Button
+                                    disabled={saving}
+                                    className="min-h-11 bg-emerald-600 text-white hover:bg-emerald-700"
+                                    onClick={async () => {
+                                        if (await save()) onClose();
+                                        else setConfirmClose(false);
+                                    }}
+                                >
+                                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save and close"}
+                                </Button>
+                                <Button variant="outline" disabled={saving} className="min-h-11" onClick={onClose}>Discard</Button>
+                            </div>
+                        </div>
+                    )}
 
                     {!user ? (
                         <div className="p-6 text-center space-y-4">
@@ -143,7 +179,7 @@ export default function VerseActionsModal({ surah, ayah, onClose }: Props) {
                                     <p className="text-xs text-slate-400">
                                         {saveStatus === "saved" ? "✓ Saved" : saveStatus === "error" ? "Save failed" : "Private to your account"}
                                     </p>
-                                    <Button onClick={save} disabled={saving} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                                    <Button onClick={() => void save()} disabled={saving} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
                                         {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save note"}
                                     </Button>
                                 </div>

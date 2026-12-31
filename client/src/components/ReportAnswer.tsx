@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Flag, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useBackToClose } from "@/hooks/useBackToClose";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiUrl } from "@/lib/api";
 
@@ -16,6 +17,7 @@ const REASONS = [
 export default function ReportAnswer({ question, answer }: { question: string; answer: string }) {
     const { session } = useAuth();
     const [open, setOpen] = useState(false);
+    useBackToClose(open, () => setOpen(false));
     const [reason, setReason] = useState("");
     const [details, setDetails] = useState("");
     const [busy, setBusy] = useState(false);

@@ -108,6 +108,11 @@ html.mq-app :is(button, a):focus-visible {
   outline-offset: 2px;
 }
 
+/* A message with no button of its own never takes a tap meant for what is under it. */
+html.mq-app [data-sonner-toast]:not(:has(button, a)) {
+  pointer-events: none;
+}
+
 /* The keyboard needs the room: step the tabs aside while typing. */
 body:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea):focus) .app-tabs {
   display: none;

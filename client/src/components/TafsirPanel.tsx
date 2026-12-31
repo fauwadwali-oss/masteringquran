@@ -22,11 +22,14 @@ export default function TafsirPanel({ surah, ayah, slug, editionName }: TafsirPa
     const [text, setText] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
         setNotFound(false);
+        setFailed(false);
         setText(null);
 
         const url = `${DATA_BASE}/tafsir/${slug}/${surah}/${ayah}.json`;
@@ -34,7 +37,9 @@ export default function TafsirPanel({ surah, ayah, slug, editionName }: TafsirPa
             .then(async (r) => {
                 if (!r.ok) {
                     if (cancelled) return;
-                    setNotFound(true);
+                    // A server fault is not the same as a verse without commentary.
+                    if (r.status >= 500) setFailed(true);
+                    else setNotFound(true);
                     setLoading(false);
                     return;
                 }
@@ -43,16 +48,18 @@ export default function TafsirPanel({ surah, ayah, slug, editionName }: TafsirPa
                 setText(cleanTafsirText(data.text || ""));
                 setLoading(false);
             })
-            .catch(() => {
+            .catch((e) => {
                 if (cancelled) return;
-                setNotFound(true);
+                // Not JSON: there is no such file. Anything else: it could not be reached.
+                if (e instanceof SyntaxError) setNotFound(true);
+                else setFailed(true);
                 setLoading(false);
             });
 
         return () => {
             cancelled = true;
         };
-    }, [surah, ayah, slug]);
+    }, [surah, ayah, slug, attempt]);
 
     return (
         <div className="mt-2 p-5 rounded-xl bg-gradient-to-br from-amber-50/80 to-white dark:from-amber-950/20 dark:to-slate-900 border border-amber-200/60 dark:border-amber-900/30">
@@ -66,6 +73,11 @@ export default function TafsirPanel({ surah, ayah, slug, editionName }: TafsirPa
                 <div className="flex items-center gap-2 py-2 text-slate-500">
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span className="text-sm">Loading tafsir…</span>
+                </div>
+            ) : failed ? (
+                <div role="alert" className="py-2 text-sm text-slate-600 dark:text-slate-300">
+                    <p>The tafsir could not be loaded. Check your internet connection.</p>
+                    <button type="button" onClick={() => setAttempt((n) => n + 1)} className="mt-1 min-h-11 font-semibold text-amber-700 dark:text-amber-400">Try again</button>
                 </div>
             ) : notFound ? (
                 <div className="flex items-center gap-2 py-2 text-slate-500">

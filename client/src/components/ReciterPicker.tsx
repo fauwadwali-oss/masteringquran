@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, Mic, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useBackToClose } from "@/hooks/useBackToClose";
 import { getReciter, matchesFilter, RECITER_FILTERS, reciterBadges, RECITERS, type ReciterFilter } from "@/lib/reciters";
 import { cn } from "@/lib/utils";
 
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils";
 // own button (no asChild), because ui/button does not forward refs.
 export function ReciterPicker({ value, onChange, className }: { value: string; onChange: (id: string) => void; className?: string }) {
     const [open, setOpen] = useState(false);
+    useBackToClose(open, () => setOpen(false));
     const [filter, setFilter] = useState<ReciterFilter>("all");
     const current = getReciter(value);
     const shown = RECITERS.filter((r) => matchesFilter(r, filter));
